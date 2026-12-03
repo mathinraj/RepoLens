@@ -109,6 +109,8 @@ the right questions for each.
 - **🎚️ Two gears** — *Instant* for a quick read of the page, *Enhanced* for full-repo depth (related files, PR comments, linked issues, ownership).
 - **💬 Chips or free-text** — tap a suggested question or ask your own.
 - **⚖️ Pick or compare AIs** — switch provider and model from the side panel, or, with two or more keys, send one question to several AIs and flip between their answers.
+- **🔁 Follow-ups just work** — ask "what about the tests?" after a summary; the last few turns of the conversation go along with each question.
+- **🏢 GitHub Enterprise too** — add your company's GitHub Enterprise Server in Settings and RepoLens works there as well.
 - **🔐 Bring your own key, no servers** — talks directly to GitHub and your chosen AI provider (Claude, ChatGPT, or Gemini) from your browser. Keys never leave your machine except to those APIs.
 - **🪶 Stays out of the way** — a side panel that sits *beside* your code, not on top of it.
 
@@ -127,14 +129,14 @@ The toolbar popup also shows which AI provider and model are active, lets you hi
 
 ### 🦊 Firefox
 
-The Firefox build lives in `RepoLens-firefox/` (Firefox 140 or later) and is published on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/). To try a development copy, open `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and pick `RepoLens-firefox/manifest.json` (or the `-firefox.zip` from a release). Temporary add-ons are removed when Firefox restarts.
+RepoLens for Firefox (140 or later) is published on [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/). To try a development copy, run `scripts/build-zip.sh`, then open `about:debugging` → **This Firefox** → **Load Temporary Add-on**, and pick `dist/firefox/manifest.json` (or the `-firefox.zip` from a release). Temporary add-ons are removed when Firefox restarts.
 
 It works like the Chrome version, with these differences:
 - Firefox only opens its sidebar from browser UI, so RepoLens opens as a **panel docked inside the GitHub page** instead. The on-page lens, the toolbar popup, and <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> all open it; the ✕ button or <kbd>Esc</kbd> closes it. On wide windows the page moves over to make room, and the panel reopens if you reload the tab.
 - If Firefox installs it without site access, the popup shows an **Allow access** button.
 - The Touch ID / Windows Hello key lock needs Firefox 150 or later, and the system prompt names `repolensio.vercel.app`.
 
-`RepoLens-firefox/` is a copy of `RepoLens-extension/` with those changes, so apply fixes to both. `scripts/build-zip.sh` refuses to build if their versions differ.
+There is one codebase for all browsers: `RepoLens-extension/`. Firefox uses `manifest.firefox.json`, and `scripts/build-zip.sh` sets each build's `STORE` constant (`chrome`, `edge`, or `firefox`) that the code branches on. Keep the `version` in both manifests the same; the build stops if they differ.
 
 <br>
 
@@ -152,6 +154,7 @@ Everything lives on the Settings page (gear icon in the panel or popup), and cha
 | Pre-fetch | — | Warms GitHub context as you browse (needs a token) |
 | Conversation per repo | — | On by default: every page of a repo (home, folders, files, PRs) shares one history; each repo keeps its own. Turn off for one history per page |
 | On-page lens | — | Show or hide the floating lens everywhere, and un-hide repos you hid from the popup |
+| GitHub Enterprise | — | Host (e.g. `github.yourcompany.com`) and a token for that server. RepoLens asks for access to that one site only, then the lens and answers work there too |
 | Key lock | — | Require Touch ID / Windows Hello before keys are shown or changed, or providers switched. Guards the page only; keys aren't encrypted |
 
 <sub>\* Without a token RepoLens works on public repos using GitHub's anonymous limit of 60 requests per hour. A Deep answer uses roughly 10–25 requests. Use a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read-only *Contents*, *Pull requests*, *Issues* and *Metadata*.</sub>

@@ -61,9 +61,11 @@ YOUR AI, YOUR KEY
 • Compare: add two or more keys and send one question to several AIs, then flip between their answers in tabs.
 • Usage is billed to your own account with each provider. No RepoLens account, no subscription.
 • Optional GitHub token for private repositories and higher GitHub limits.
+• Works on your company's GitHub Enterprise Server too (add it in Settings).
 
 CONVERSATIONS THAT STICK
 • One conversation per repository, shared across its pages, and still there when you come back.
+• Ask follow-ups naturally: earlier questions and answers in the conversation give each new question context.
 • Prefer one history per page? Switch it in Settings.
 
 PRIVATE BY DESIGN
@@ -124,11 +126,13 @@ RepoLens answers the user's questions about the GitHub page they are viewing (a 
 | Host `https://api.github.com/*` | Fetches read-only repository context (README, PR diff, file contents, comments) for the page the user is asking about. |
 | Host `https://api.anthropic.com/*` | When the user selects Anthropic Claude, sends their question and page context to the Claude API with their own API key to generate the answer. |
 | Host `https://api.openai.com/*` | When the user selects OpenAI, sends their question and page context to the OpenAI API with their own API key to generate the answer. |
+| `scripting` | Only for GitHub Enterprise Server: after the user adds their company's GitHub host in Settings and grants access, RepoLens registers its own bundled content script (the same one used on github.com) for that host. No code is injected anywhere else, and no remote code is used. |
+| Optional host `https://*/*` | Not granted at install. Requested only when the user adds a GitHub Enterprise Server host in Settings, and only for that one host (e.g. `https://github.yourcompany.com/*`), so RepoLens can read its pages and call its API. Removing the host gives the access back. |
 | Host `https://generativelanguage.googleapis.com/*` | When the user selects Google Gemini, sends their question and page context to the Gemini API with their own API key to generate the answer. |
 
 **Host permission justification** (the dashboard asks for one combined answer):
 ```
-RepoLens only works on GitHub and only talks to the services the user chooses. github.com: a content script detects the page type (repo, pull request, file, commit) from the URL to show the RepoLens button and relevant questions, and reads the visible page content only when the user asks a question. api.github.com: fetches read-only context for that page (README, diff, file contents, review comments), optionally with the user's own token, and checks GitHub Releases for RepoLens updates. api.anthropic.com, api.openai.com and generativelanguage.googleapis.com: when the user asks a question, RepoLens sends it with the page context to the AI provider(s) the user selected (Claude, ChatGPT, or Gemini), using the user's own API key. Each key is sent only to the provider that issued it. There is no RepoLens server, and no data goes anywhere else. Access is limited to these five hosts; RepoLens does not request access to other websites.
+RepoLens only works on GitHub and only talks to the services the user chooses. github.com: a content script detects the page type (repo, pull request, file, commit) from the URL to show the RepoLens button and relevant questions, and reads the visible page content only when the user asks a question. api.github.com: fetches read-only context for that page (README, diff, file contents, review comments), optionally with the user's own token, and checks GitHub Releases for RepoLens updates. api.anthropic.com, api.openai.com and generativelanguage.googleapis.com: when the user asks a question, RepoLens sends it with the page context to the AI provider(s) the user selected (Claude, ChatGPT, or Gemini), using the user's own API key. Each key is sent only to the provider that issued it. There is no RepoLens server, and no data goes anywhere else. Access is limited to these five hosts. Optionally, a user can add their company's GitHub Enterprise Server in Settings; RepoLens then asks for access to that one host only, and nothing else.
 ```
 
 **Remote code:** `No, I am not using remote code.` (All JavaScript, including marked and DOMPurify, is bundled in the package.)

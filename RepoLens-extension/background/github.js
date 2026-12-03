@@ -1,10 +1,10 @@
 /**
  * GitHub REST context fetcher (runs in the service worker).
  * Works unauthenticated for public repos (60 req/h); a token raises the
- * limit and unlocks private repos.
+ * limit and unlocks private repos. One client per host: github.com, plus a
+ * GitHub Enterprise Server host if the user adds one (its API is /api/v3).
  */
 (function (root) {
-  const API_BASE = root.REPOLENS.GITHUB_API;
 
   const TTL_PR_MS = 5 * 60 * 1000;
   const TTL_REPO_MS = 15 * 60 * 1000;
@@ -15,6 +15,8 @@
   const MAX_ENHANCED_DIFF_CHARS = 120_000;
   const MAX_ENHANCED_FILES = 25;
 
+  /** A client bound to one GitHub API base, with its own token and cache. */
+  function createClient(API_BASE) {
   let token = '';
 
   // ─── Cache ──────────────────────────────────────────────────────────────────
@@ -71,9 +73,9 @@
       if ((res.status === 403 || res.status === 429) && res.headers.get('x-ratelimit-remaining') === '0') {
         message = token
           ? 'GitHub API rate limit reached. Try again later.'
-          : 'GitHub API rate limit reached. Add a GitHub token in RepoLens Preferences for higher limits.';
+          : 'GitHub API rate limit reached. Add a GitHub token in RepoLens Settings for higher limits.';
       } else if (res.status === 404 && !token) {
-        message = `GitHub API 404 for ${path} (private repo? add a GitHub token in Preferences)`;
+        message = `GitHub API 404 for ${path} (private repo? add a GitHub token in Settings)`;
       } else if (body) {
         message += `: ${body.slice(0, 200)}`;
       }
@@ -495,5 +497,22 @@
     return getEnhancedRepoContext(org, repo);
   }
 
-  root.RepoLensGitHub = { setToken, hasToken, getViewer, getInstantContext, getDeepContext };
+  return { setToken, hasToken, getViewer, getInstantContext, getDeepContext };
+  }
+
+  /** REST API base for a GitHub host: api.github.com, or <host>/api/v3 for Enterprise Server. */
+  function apiBaseFor(host) {
+    const h = String(host || 'github.com').toLowerCase();
+    return h === 'github.com' ? root.REPOLENS.GITHUB_API : `https://${h}/api/v3`;
+  }
+
+  const clients = new Map();
+  function forHost(host) {
+    const h = String(host || 'github.com').toLowerCase();
+    if (!clients.has(h)) clients.set(h, createClient(apiBaseFor(h)));
+    return clients.get(h);
+  }
+
+  // github.com stays the default client, so existing callers keep working.
+  root.RepoLensGitHub = { ...forHost('github.com'), forHost, apiBaseFor };
 })(globalThis);

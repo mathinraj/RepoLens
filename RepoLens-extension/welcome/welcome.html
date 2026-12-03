@@ -19,9 +19,12 @@
           <button type="button" id="pin-dismiss" class="pin-dismiss" aria-label="Dismiss">✕</button>
         </div>
         <ol id="pin-steps" class="pin-steps">
-          <li>Click the <strong>puzzle piece</strong> (🧩) in the browser toolbar</li>
-          <li>Find <strong>RepoLens</strong> in the list</li>
-          <li>Click the <strong>pin</strong> (📌) next to it</li>
+          <li class="not-firefox">Click the <strong>puzzle piece</strong> (🧩) in the browser toolbar</li>
+          <li class="not-firefox">Find <strong>RepoLens</strong> in the list</li>
+          <li class="not-firefox">Click the <strong>pin</strong> (📌) next to it</li>
+          <li class="firefox-only">Click the <strong>Extensions</strong> button (🧩) in the Firefox toolbar</li>
+          <li class="firefox-only">Click the <strong>gear</strong> (⚙) next to <strong>RepoLens</strong></li>
+          <li class="firefox-only">Choose <strong>Pin to Toolbar</strong></li>
         </ol>
         <div id="pin-done" class="pin-done is-hidden">✓ RepoLens is pinned to your toolbar</div>
       </div>

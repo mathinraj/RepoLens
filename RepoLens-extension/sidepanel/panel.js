@@ -1,6 +1,8 @@
 /**
- * RepoLens side panel — conversation UI with typing effect, per-page history
+ * RepoLens panel — conversation UI with typing effect, per-page history
  * (persisted via chrome.storage.local), streaming progress, and mode toggle.
+ * Chrome shows it in the side panel; Firefox frames it in the in-page drawer
+ * (content/content.js) with the GitHub tab's id passed as ?tab=.
  */
 (function () {
   const { MSG, PAGE_TYPES, MODES, STORAGE } = globalThis.REPOLENS;
@@ -32,8 +34,10 @@
   let currentMode = MODES.INSTANT;
   /** @type {boolean} */
   let isAsking = false;
+  /** The GitHub tab this panel is embedded in (from the drawer's ?tab=). */
+  const EMBED_TAB = Number(new URLSearchParams(location.search).get('tab')) || null;
   /** @type {number|null} */
-  let activeTabId = null;
+  let activeTabId = EMBED_TAB;
   /** @type {chrome.runtime.Port|null} */
   let askPort = null;
   /** @type {number|null} */
@@ -52,23 +56,23 @@
     if (s[STORAGE.HISTORY_SCOPE] === 'page') historyScope = 'page';
   }).catch(() => {});
 
-  // ─── Toggle: keep-alive port so the SW can close the panel on toolbar click ──
-  try {
-    const panelPort = chrome.runtime.connect({ name: 'repolens-panel' });
-    chrome.windows.getCurrent().then((w) => {
-      try {
-        panelPort.postMessage({ type: MSG.PANEL_HELLO, windowId: w.id });
-      } catch {
-        // ignore
-      }
-    }).catch(() => {});
-    panelPort.onMessage.addListener((msg) => {
-      if (msg?.type === MSG.PANEL_CLOSE) {
-        window.close();
-      }
-    });
-  } catch {
-    // ignore — toggle-close just won't be available
+  // ─── Chrome side panel: keep-alive port so the worker can close it on toggle
+  if (!EMBED_TAB && chrome.windows) {
+    try {
+      const panelPort = chrome.runtime.connect({ name: 'repolens-panel' });
+      chrome.windows.getCurrent().then((w) => {
+        try {
+          panelPort.postMessage({ type: MSG.PANEL_HELLO, windowId: w.id });
+        } catch {
+          // ignore
+        }
+      }).catch(() => {});
+      panelPort.onMessage.addListener((msg) => {
+        if (msg?.type === MSG.PANEL_CLOSE) window.close();
+      });
+    } catch {
+      // ignore — toggle-close just won't be available
+    }
   }
 
   // ─── Mode toggle ────────────────────────────────────────────────────────────
@@ -161,8 +165,12 @@
   });
 
   // ─── Settings / preferences ──────────────────────────────────────────────────
+  // Framed in the page, the panel only gets runtime, storage and i18n, so the
+  // background opens Settings and lists models on its behalf.
   function openPreferences() {
-    if (chrome.runtime.openOptionsPage) {
+    if (EMBED_TAB) {
+      chrome.runtime.sendMessage({ type: MSG.OPEN_OPTIONS }).catch(() => {});
+    } else if (chrome.runtime.openOptionsPage) {
       chrome.runtime.openOptionsPage();
     } else {
       window.open(chrome.runtime.getURL('options/options.html'), '_blank');
@@ -345,13 +353,20 @@
     for (const p of keyedProviders()) {
       if (modelLists[p.id]) continue;
       modelLists[p.id] = [];
-      globalThis.RepoLensProviders.listModels(p.id, ai.keys[p.id])
+      listModels(p.id, ai.keys[p.id])
         .then((models) => {
           modelLists[p.id] = models;
           if (!aiMenu.classList.contains('is-hidden')) renderAiMenu();
         })
         .catch(() => { delete modelLists[p.id]; });
     }
+  }
+
+  async function listModels(providerId, apiKey) {
+    if (!EMBED_TAB) return globalThis.RepoLensProviders.listModels(providerId, apiKey);
+    const res = await chrome.runtime.sendMessage({ type: MSG.LIST_MODELS, providerId, apiKey });
+    if (!res?.models) throw new Error(res?.error || 'Could not load models');
+    return res.models;
   }
 
   function setAiMenu(open) {
@@ -426,13 +441,23 @@
     return repoFromPath(pagePath(page));
   }
 
+  /** "" on github.com; "github.acme.com/" on an Enterprise host, so threads don't mix. */
+  function hostPrefix(page) {
+    let host = page?.host;
+    if (!host) {
+      try { host = new URL(page.url).hostname; } catch { host = ''; }
+    }
+    host = String(host || '').toLowerCase();
+    return host && host !== 'github.com' ? `${host}/` : '';
+  }
+
   function keyFor(page) {
     if (historyScope === 'repo') {
       const r = repoOf(page);
-      if (r) return `${STORAGE_PREFIX}${r.org}/${r.repo}`.toLowerCase();
+      if (r) return `${STORAGE_PREFIX}${hostPrefix(page)}${r.org}/${r.repo}`.toLowerCase();
     }
     const id = pageIdentity(page);
-    return id ? STORAGE_PREFIX + id : null;
+    return id ? STORAGE_PREFIX + hostPrefix(page) + id : null;
   }
 
   // ─── Persistence ────────────────────────────────────────────────────────────
@@ -616,7 +641,9 @@
     body.className = 'answer-body';
     answer.appendChild(body);
 
-    if (turn.status === 'pending') {
+    if (turn.status === 'pending' && turn.partial) {
+      body.innerHTML = streamingHtml(turn.partial);
+    } else if (turn.status === 'pending') {
       body.innerHTML =
         '<div class="progress"><span></span><span></span><span></span>' +
         `<em>${turn.mode === MODES.DEEP ? 'Pulling full context' : 'Generating answer'}</em></div>`;
@@ -724,7 +751,9 @@
     body.className = 'answer-body';
     answer.appendChild(body);
 
-    if (current.status === 'pending') {
+    if (current.status === 'pending' && current.partial) {
+      body.innerHTML = streamingHtml(current.partial);
+    } else if (current.status === 'pending') {
       body.innerHTML =
         '<div class="progress"><span></span><span></span><span></span>' +
         `<em>${escapeHtml(shortName(current.providerId))} is ${turn.mode === MODES.DEEP ? 'reading the full context' : 'answering'}</em></div>`;
@@ -764,6 +793,33 @@
       }
     }
     return { answerEl: answer, bodyEl: body };
+  }
+
+  function streamingHtml(text) {
+    return `${renderMarkdown(text)}<span class="type-cursor"></span>`;
+  }
+
+  /** Draw the streamed answer so far into the turn, following it only if the reader is at the bottom. */
+  function showPartial(turn, providerId, text) {
+    if (turn.compare && turn.results) {
+      const r = turn.results.find((x) => x.providerId === providerId);
+      if (!r) return;
+      r.partial = text;
+      // Select whichever AI starts writing first.
+      if (!activeResult(turn).partial && activeResult(turn).status === 'pending') {
+        turn.active = providerId;
+        rerenderTurn(turn);
+        return;
+      }
+      if (turn.active !== providerId) return;
+    } else {
+      turn.partial = text;
+    }
+    const el = convoEl.querySelector(`.turn[data-turn-id="${CSS.escape(turn.id)}"] .answer-body`);
+    if (!el) return;
+    const atBottom = convoEl.scrollHeight - convoEl.scrollTop - convoEl.clientHeight < 80;
+    el.innerHTML = streamingHtml(text);
+    if (atBottom) scrollToBottom();
   }
 
   function rerenderTurn(turn, { type = false } = {}) {
@@ -880,6 +936,24 @@
     return `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
+  /**
+   * The last few answered turns of this conversation, sent with each question
+   * so follow-ups ("what about the tests?") have context. Compare turns use the
+   * answer currently selected.
+   */
+  const HISTORY_TURNS = 4;
+  function recentHistory() {
+    return thread
+      .filter((t) => t.status === 'done')
+      .slice(-HISTORY_TURNS)
+      .map((t) => ({
+        question: t.question,
+        answer: (t.compare && t.results ? activeResult(t).answer : t.answer) || '',
+        pageLabel: t.pageLabel || '',
+      }))
+      .filter((h) => h.answer);
+  }
+
   function retryTurn(turn) {
     // Remove the errored turn, then re-ask the same AI(s).
     thread = thread.filter((t) => t.id !== turn.id);
@@ -897,6 +971,7 @@
     if (!fromChip) inputEl.value = '';
 
     const asked = targets && targets.length ? targets : currentTargets();
+    const history = recentHistory();
     const compare = asked.length > 1;
     const turn = {
       id: newId(),
@@ -940,7 +1015,8 @@
       const isFirst = !turn.results.some((x) => x !== r && x.status === 'done');
       if (isFirst && r.status === 'done') turn.active = r.providerId;
       if (thread.some((t) => t.id === turn.id)) {
-        rerenderTurn(turn, { type: r.status === 'done' && turn.active === r.providerId });
+        // A streamed answer is already on screen, so it isn't typed out again.
+        rerenderTurn(turn, { type: r.status === 'done' && turn.active === r.providerId && !r.partial });
       }
     };
 
@@ -972,6 +1048,9 @@
           };
         }
       }
+      const wasStreamed = Boolean(turn.partial || turn.results?.some((r) => r.partial));
+      delete turn.partial;
+      turn.results?.forEach((r) => { delete r.partial; });
       turn.status = status;
       if (status === 'done' && !compare) {
         turn.answer = extra.answer || textFor(turn.providerId) || textFor('_');
@@ -995,7 +1074,7 @@
         if (status === 'done') {
           saveThread();
           // A compare turn has already typed its first answer as it landed.
-          if (compare) rerenderTurn(turn);
+          if (compare || wasStreamed) rerenderTurn(turn);
           else renderThread(turn.id);
         } else {
           renderThread();
@@ -1020,6 +1099,12 @@
     port.onMessage.addListener((msg) => {
       if (!msg || !msg.type || settled) return;
       const pid = msg.providerId || '_';
+      if (msg.type === MSG.ASK_PARTIAL) {
+        if (typeof msg.text === 'string' && msg.text && thread.some((t) => t.id === turn.id)) {
+          showPartial(turn, msg.providerId || turn.providerId, msg.text);
+        }
+        return;
+      }
       if (msg.type === MSG.ASK_CHUNK) {
         if (typeof msg.text === 'string') streamed[pid] = textFor(pid) + msg.text;
         return;
@@ -1069,6 +1154,7 @@
       tabId: activeTabId,
       cacheable,
       targets: asked,
+      history,
     });
   }
 
@@ -1112,7 +1198,9 @@
 
   async function loadPageInfo() {
     try {
-      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      const [tab] = EMBED_TAB
+        ? [{ id: EMBED_TAB }]
+        : await chrome.tabs.query({ active: true, lastFocusedWindow: true });
       activeTabId = tab?.id ?? null;
       if (!tab?.id) {
         await switchToPage(null);
@@ -1130,7 +1218,7 @@
   }
 
   chrome.runtime.onMessage.addListener((message, sender) => {
-    // Only the active tab; other GitHub tabs publish their pages too.
+    // Only this panel's tab; other GitHub tabs publish their pages too.
     if (message?.type === MSG.PAGE_INFO && message.page && sender?.tab?.id === activeTabId) {
       switchToPage(message.page);
     }
@@ -1151,12 +1239,45 @@
   }
 
   // Reload page + history when switching tabs or navigating within a tab
-  chrome.tabs.onActivated.addListener((info) => {
-    activeTabId = info.tabId;
-    loadPageInfo();
+  // A drawer belongs to one tab; only a free-standing panel follows the active tab.
+  if (!EMBED_TAB) {
+    chrome.tabs.onActivated.addListener((info) => {
+      activeTabId = info.tabId;
+      loadPageInfo();
+    });
+  }
+
+  // ─── Embedded in the drawer: a close button and Esc ask the page to close it
+  if (window.top !== window) {
+    const closeDrawer = () => window.parent.postMessage({ source: 'repolens-panel', type: 'close' }, '*');
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'icon-btn drawer-close';
+    closeBtn.title = 'Close RepoLens';
+    closeBtn.setAttribute('aria-label', 'Close RepoLens');
+    closeBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>';
+    closeBtn.addEventListener('click', closeDrawer);
+    document.querySelector('.header-top')?.appendChild(closeBtn);
+    // Capture phase: decide before the AI menu's own Escape handler hides the menu.
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.getElementById('ai-menu').classList.contains('is-hidden')) closeDrawer();
+    }, true);
+  }
+
+  // In the drawer, the page posts its own navigations into the frame. Only
+  // github.com and the configured Enterprise host are trusted.
+  const pageOrigins = new Set(['https://github.com']);
+  chrome.storage.local.get(STORAGE.GHE_HOST).then((s) => {
+    if (s[STORAGE.GHE_HOST]) pageOrigins.add(`https://${String(s[STORAGE.GHE_HOST]).toLowerCase()}`);
+  }).catch(() => {});
+  window.addEventListener('message', (event) => {
+    if (!EMBED_TAB || event.source !== window.parent || !pageOrigins.has(event.origin)) return;
+    if (event.data?.source === 'repolens-page' && event.data.type === 'page' && event.data.page) {
+      switchToPage(event.data.page);
+    }
   });
 
-  chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (chrome.tabs) chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
     // changeInfo.url is only present for github.com (no "tabs" permission).
     if (tabId === activeTabId && (changeInfo.url || changeInfo.status === 'complete')) {
       loadPageInfo();

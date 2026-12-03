@@ -28,6 +28,8 @@
 
   /** @type {chrome.tabs.Tab|null} */
   let tab = null;
+  /** GitHub Enterprise hostname from Settings, if any */
+  let gheHost = '';
   let panelOpen = false;
   let primaryAction = null;
 
@@ -84,10 +86,25 @@
     document.getElementById(`${id}-value`).textContent = text;
   }
 
+  // Firefox only opens its sidebar from browser UI, so there the panel is a
+  // drawer inside the GitHub page and the popup asks the tab to show or hide it.
+  const IN_PAGE = globalThis.REPOLENS.STORE === 'firefox';
+
+  function setDrawer(open) {
+    chrome.tabs
+      .sendMessage(tab.id, { type: MSG.DRAWER_TOGGLE, open })
+      .then(() => window.close())
+      .catch(() => showError('Reload this GitHub tab, then try again. RepoLens can\'t reach tabs opened before it was installed.'));
+  }
+
   // sidePanel.open() needs the popup's user gesture, so it must run here
   // (synchronously in the click handler), not in the service worker.
   function openPanel() {
     if (!tab?.id) return;
+    if (IN_PAGE) {
+      setDrawer(true);
+      return;
+    }
     chrome.sidePanel.setOptions({ tabId: tab.id, path: PANEL_PATH, enabled: true });
     chrome.sidePanel
       .open({ tabId: tab.id })
@@ -97,16 +114,37 @@
   }
 
   function closePanel() {
+    if (IN_PAGE) {
+      setDrawer(false);
+      return;
+    }
     chrome.runtime
       .sendMessage({ type: MSG.CLOSE_PANEL, tabId: tab.id, windowId: tab.windowId })
       .finally(() => window.close());
   }
 
+  // Firefox may install without the site access listed in the manifest; the
+  // lens and answers need it, so offer to grant it here.
+  const permBanner = document.getElementById('perm-banner');
+  const origins = chrome.runtime.getManifest().host_permissions || [];
+
+  async function renderPermissions() {
+    const granted = await chrome.permissions.contains({ origins }).catch(() => true);
+    permBanner.classList.toggle('is-hidden', granted);
+  }
+
+  document.getElementById('perm-btn').addEventListener('click', () => {
+    chrome.permissions.request({ origins }).then((ok) => {
+      if (ok) permBanner.classList.add('is-hidden');
+    });
+  });
+
   function renderPage() {
     const url = tab?.url || '';
     let isGitHub = false;
     try {
-      isGitHub = new URL(url).hostname === HOST;
+      const host = new URL(url).hostname.toLowerCase();
+      isGitHub = host === HOST || (Boolean(gheHost) && host === gheHost);
     } catch {
       // url is empty for non-GitHub tabs (no "tabs" permission)
     }
@@ -254,7 +292,7 @@
   function currentPage() {
     try {
       const url = new URL(tab?.url || '');
-      if (url.hostname === HOST) return detectPage(url.pathname);
+      if (url.hostname === HOST || (gheHost && url.hostname === gheHost)) return detectPage(url.pathname);
     } catch {
       // not a GitHub tab
     }
@@ -272,11 +310,15 @@
   }
 
   (async function init() {
+    gheHost = String((await chrome.storage.local.get(STORAGE.GHE_HOST))[STORAGE.GHE_HOST] || '').toLowerCase();
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id != null) {
-      const state = await chrome.runtime.sendMessage({ type: MSG.PANEL_STATE, tabId: tab.id }).catch(() => null);
+      const state = IN_PAGE
+        ? await chrome.tabs.sendMessage(tab.id, { type: MSG.DRAWER_STATE }).catch(() => null)
+        : await chrome.runtime.sendMessage({ type: MSG.PANEL_STATE, tabId: tab.id }).catch(() => null);
       panelOpen = Boolean(state?.open);
     }
+    renderPermissions();
     renderPage();
     const hasKey = await renderSetup();
     if (!hasKey && !panelOpen) {

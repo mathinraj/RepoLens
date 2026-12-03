@@ -205,8 +205,102 @@
     }
   }
 
+  // ─── GitHub Enterprise ──────────────────────────────────────────────────────
+  const gheHostInput = document.getElementById('ghe-host');
+  const gheTokenInput = document.getElementById('ghe-token');
+  const gheConnectBtn = document.getElementById('ghe-connect');
+  const gheRemoveBtn = document.getElementById('ghe-remove');
+  /** The Enterprise host currently saved (and granted), or '' */
+  let gheHost = '';
+
+  /** "https://github.acme.com/foo" → "github.acme.com" (keeps a port); '' if invalid. */
+  function normalizeHost(value) {
+    const v = String(value || '').trim();
+    if (!v) return '';
+    try {
+      return new URL(v.includes('://') ? v : `https://${v}`).host.toLowerCase();
+    } catch {
+      return '';
+    }
+  }
+
+  function renderGhe() {
+    const connected = Boolean(gheHost);
+    gheConnectBtn.textContent = connected ? 'Update' : 'Connect';
+    gheConnectBtn.classList.toggle('is-connected', connected);
+    gheRemoveBtn.classList.toggle('is-hidden', !connected);
+    document.querySelector('.check[data-key="ghe"]').classList.toggle('is-hidden', !connected && !gheHostInput.value.trim());
+  }
+
+  async function checkGhe() {
+    renderGhe();
+    if (!gheHost) return;
+    const granted = await chrome.permissions.contains({ origins: [`https://${gheHost}/*`] }).catch(() => false);
+    if (!granted) {
+      setCheck('ghe', 'bad', `No access to ${gheHost}. Press Connect to allow it.`);
+      return;
+    }
+    const token = gheTokenInput.value.trim();
+    if (!token) {
+      setCheck('ghe', 'warn', `Connected to ${gheHost} without a token: public repos only.`);
+      return;
+    }
+    setCheck('ghe', 'pending', 'Checking…');
+    try {
+      const viewer = await GitHub.forHost(gheHost).getViewer(token);
+      setCheck('ghe', 'ok', `Connected to ${gheHost} as @${viewer.login}`);
+    } catch (err) {
+      setCheck('ghe', 'bad', err.status === 401 ? `Invalid or expired token for ${gheHost}` : `Couldn't reach ${gheHost}: ${String(err.message).slice(0, 60)}`);
+    }
+  }
+
+  // permissions.request() needs the click's user gesture, so it runs first.
+  gheConnectBtn.addEventListener('click', () => {
+    const host = normalizeHost(gheHostInput.value);
+    if (!host) {
+      setCheck('ghe', 'bad', 'Enter your GitHub Enterprise address, like github.yourcompany.com.');
+      document.querySelector('.check[data-key="ghe"]').classList.remove('is-hidden');
+      return;
+    }
+    if (host === 'github.com') {
+      setCheck('ghe', 'warn', 'github.com works already. This is only for GitHub Enterprise Server.');
+      document.querySelector('.check[data-key="ghe"]').classList.remove('is-hidden');
+      return;
+    }
+    chrome.permissions.request({ origins: [`https://${host}/*`] }).then(async (granted) => {
+      if (!granted) {
+        setCheck('ghe', 'bad', `Access to ${host} wasn't allowed.`);
+        document.querySelector('.check[data-key="ghe"]').classList.remove('is-hidden');
+        return;
+      }
+      if (gheHost && gheHost !== host) chrome.permissions.remove({ origins: [`https://${gheHost}/*`] }).catch(() => {});
+      gheHost = host;
+      gheHostInput.value = host;
+      await chrome.storage.local.set({ [STORAGE.GHE_HOST]: host, [STORAGE.GHE_TOKEN]: gheTokenInput.value.trim() });
+      saved[STORAGE.GHE_TOKEN] = gheTokenInput.value.trim();
+      toast('Saved');
+      checkGhe();
+    });
+  });
+
+  gheRemoveBtn.addEventListener('click', async () => {
+    if (!(await requireUnlock())) return;
+    const host = gheHost;
+    gheHost = '';
+    gheHostInput.value = '';
+    gheTokenInput.value = '';
+    await chrome.storage.local.remove([STORAGE.GHE_HOST, STORAGE.GHE_TOKEN]);
+    saved[STORAGE.GHE_TOKEN] = '';
+    if (host) chrome.permissions.remove({ origins: [`https://${host}/*`] }).catch(() => {});
+    toast('Removed');
+    renderGhe();
+  });
+
+  gheHostInput.addEventListener('input', renderGhe);
+  gheTokenInput.addEventListener('input', () => { if (gheHost) scheduleSave(); });
+
   function runChecks() {
-    return Promise.all([checkAi(), checkGitHub()]);
+    return Promise.all([checkAi(), checkGitHub(), checkGhe()]);
   }
 
   // ─── Load / auto-save ───────────────────────────────────────────────────────
@@ -215,6 +309,7 @@
       [STORAGE.PROVIDER]: providerId,
       [STORAGE.GITHUB_TOKEN]: tokenInput.value.trim(),
       [STORAGE.PREFETCH]: prefetchToggle.checked,
+      [STORAGE.GHE_TOKEN]: gheTokenInput.value.trim(),
     };
     for (const p of Object.values(PROVIDERS)) {
       values[p.keyStorage] = drafts.keys[p.id] || '';
@@ -224,7 +319,7 @@
   }
 
   async function loadPrefs() {
-    const keys = [STORAGE.PROVIDER, STORAGE.GITHUB_TOKEN, STORAGE.PREFETCH];
+    const keys = [STORAGE.PROVIDER, STORAGE.GITHUB_TOKEN, STORAGE.PREFETCH, STORAGE.GHE_HOST, STORAGE.GHE_TOKEN];
     for (const p of Object.values(PROVIDERS)) keys.push(p.keyStorage, p.modelStorage);
     const s = await chrome.storage.local.get(keys);
 
@@ -235,6 +330,9 @@
     providerId = PROVIDERS[s[STORAGE.PROVIDER]] ? s[STORAGE.PROVIDER] : DEFAULT_PROVIDER;
     tokenInput.value = s[STORAGE.GITHUB_TOKEN] || '';
     prefetchToggle.checked = s[STORAGE.PREFETCH] !== false;
+    gheHost = s[STORAGE.GHE_HOST] || '';
+    gheHostInput.value = gheHost;
+    gheTokenInput.value = s[STORAGE.GHE_TOKEN] || '';
     Object.assign(saved, currentValues());
   }
 
@@ -264,6 +362,7 @@
     renderPicker();
     if (changed.includes(STORAGE.PROVIDER) || changed.includes(provider().keyStorage)) checkAi();
     if (changed.includes(STORAGE.GITHUB_TOKEN)) checkGitHub();
+    if (changed.includes(STORAGE.GHE_TOKEN)) checkGhe();
   }
 
   window.addEventListener('pagehide', () => save());
@@ -292,7 +391,7 @@
   const lockBar = document.getElementById('lock-bar');
   const lockBarText = document.getElementById('lock-bar-text');
   const lockBarBtn = document.getElementById('lock-bar-btn');
-  const secretInputs = [keyInput, tokenInput];
+  const secretInputs = [keyInput, tokenInput, gheTokenInput];
 
   let lockCredential = null;
   let unlocked = false;
@@ -302,6 +401,8 @@
   const isLocked = () => Boolean(lockCredential) && !unlocked;
 
   document.querySelectorAll('.auth-name').forEach((el) => { el.textContent = KeyLock.authName(); });
+  // Firefox registers the lock under the site domain, so its system prompt names that domain.
+  document.querySelectorAll('.firefox-only').forEach((el) => el.classList.toggle('is-hidden', globalThis.REPOLENS.STORE !== 'firefox'));
 
   function showLockMsg(text, ok = false) {
     lockMsg.textContent = text;
@@ -399,7 +500,7 @@
     try {
       if (wantOn) {
         if (!(await KeyLock.isAvailable())) {
-          showLockMsg(`${KeyLock.authName()} isn't available on this device. RepoLens needs a built-in fingerprint, face, or PIN sign-in (Touch ID or Windows Hello).`);
+          showLockMsg(KeyLock.unavailableReason() || `${KeyLock.authName()} isn't available on this device. RepoLens needs a built-in fingerprint, face, or PIN sign-in (Touch ID or Windows Hello).`);
           return;
         }
         showLockMsg(`Waiting for ${KeyLock.authName()}…`, true);
@@ -428,7 +529,7 @@
   lockReset.addEventListener('click', async () => {
     const ok = window.confirm('Remove all saved API keys and the GitHub token, and turn the lock off? You will need to paste your keys again.');
     if (!ok) return;
-    const remove = [STORAGE.KEY_LOCK, STORAGE.GITHUB_TOKEN, ...Object.values(PROVIDERS).map((p) => p.keyStorage)];
+    const remove = [STORAGE.KEY_LOCK, STORAGE.GITHUB_TOKEN, STORAGE.GHE_TOKEN, ...Object.values(PROVIDERS).map((p) => p.keyStorage)];
     await chrome.storage.local.remove(remove);
     lockCredential = null;
     unlocked = false;

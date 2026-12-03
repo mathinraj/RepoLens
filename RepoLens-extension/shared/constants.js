@@ -5,6 +5,8 @@
 const REPOLENS = {
   EXTENSION_NAME: 'RepoLens',
   HOST: 'github.com',
+  /** Content script registered at runtime for a GitHub Enterprise host */
+  GHE_SCRIPT_ID: 'repolens-ghe',
   GITHUB_API: 'https://api.github.com',
   SITE_URL: 'https://repolensio.vercel.app',
   REPO_URL: 'https://github.com/mathinraj/RepoLens',
@@ -14,8 +16,18 @@ const REPOLENS = {
   RELEASES_API: 'https://api.github.com/repos/mathinraj/RepoLens/releases',
   SAMPLE_PR_URL: 'https://github.com/markedjs/marked/pull/3600',
 
-  /** Which store this build is for. scripts/build-zip.sh rewrites this line per store. */
+  /** Which store this build is for: 'chrome' | 'edge' | 'firefox'. scripts/build-zip.sh rewrites this line per store. */
   STORE: 'chrome',
+  /** Firefox Add-ons listing */
+  AMO_URL: 'https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/',
+  /**
+   * WebAuthn relying party for the key lock on Firefox, which rejects
+   * moz-extension:// origins and (since Firefox 150) accepts a domain the
+   * extension has host permission for. Credentials are bound to it, so it must
+   * never change. Chromium uses the extension ID instead.
+   */
+  WEBAUTHN_RP_ID: 'repolensio.vercel.app',
+  WEBAUTHN_MIN_FIREFOX: 150,
 
   /**
    * AI providers. Each has its own key + model storage slot so switching
@@ -65,6 +77,9 @@ const REPOLENS = {
   STORAGE: {
     PROVIDER: 'repolensProvider',
     GITHUB_TOKEN: 'repolensGithubToken',
+    /** GitHub Enterprise Server: hostname (e.g. github.acme.com) and its own token */
+    GHE_HOST: 'repolensGheHost',
+    GHE_TOKEN: 'repolensGheToken',
     PREFETCH: 'repolensPrefetch',
     PIN_PROMPT_DISMISSED: 'repolensPinPromptDismissed',
     INSTALLED_AT: 'repolensInstalledAt',
@@ -130,11 +145,20 @@ const REPOLENS = {
     GET_PAGE_INFO: 'REPOLENS_GET_PAGE_INFO',
     ASK: 'REPOLENS_ASK',
     ASK_CHUNK: 'REPOLENS_ASK_CHUNK',
+    /** The answer so far while it streams (whole text, not a delta) */
+    ASK_PARTIAL: 'REPOLENS_ASK_PARTIAL',
     ASK_PROGRESS: 'REPOLENS_ASK_PROGRESS',
     ASK_DONE: 'REPOLENS_ASK_DONE',
     ASK_ERROR: 'REPOLENS_ASK_ERROR',
     /** Sent once every provider in an ask has answered or failed */
     ASK_FINISHED: 'REPOLENS_ASK_FINISHED',
+    /** Firefox in-page drawer: content script ↔ popup / background */
+    DRAWER_TOGGLE: 'REPOLENS_DRAWER_TOGGLE',
+    DRAWER_STATE: 'REPOLENS_DRAWER_STATE',
+    GET_TAB_ID: 'REPOLENS_GET_TAB_ID',
+    /** From the drawer's panel, which can't reach tabs or the options page itself */
+    OPEN_OPTIONS: 'REPOLENS_OPEN_OPTIONS',
+    LIST_MODELS: 'REPOLENS_LIST_MODELS',
     SCRAPE_PAGE: 'REPOLENS_SCRAPE_PAGE',
     PREFETCH_DONE: 'REPOLENS_PREFETCH_DONE',
     PANEL_HELLO: 'REPOLENS_PANEL_HELLO',

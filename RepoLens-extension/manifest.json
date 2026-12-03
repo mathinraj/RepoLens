@@ -2,11 +2,15 @@
   "manifest_version": 3,
   "name": "RepoLens – AI Answers for GitHub Repos & PRs",
   "short_name": "RepoLens",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Ask AI about any GitHub repo, PR, file, or commit in a side panel. Bring your own Claude, ChatGPT (OpenAI), or Gemini key.",
   "homepage_url": "https://repolensio.vercel.app",
   "minimum_chrome_version": "116",
-  "permissions": ["sidePanel", "storage"],
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "scripting"
+  ],
   "host_permissions": [
     "https://github.com/*",
     "https://api.github.com/*",
@@ -14,14 +18,26 @@
     "https://api.openai.com/*",
     "https://generativelanguage.googleapis.com/*"
   ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
   "background": {
     "service_worker": "background/service-worker.js"
   },
   "content_scripts": [
     {
-      "matches": ["https://github.com/*"],
-      "js": ["shared/constants.js", "shared/page-detector.js", "shared/lens.js", "content/content.js"],
-      "css": ["content/content.css"],
+      "matches": [
+        "https://github.com/*"
+      ],
+      "js": [
+        "shared/constants.js",
+        "shared/page-detector.js",
+        "shared/lens.js",
+        "content/content.js"
+      ],
+      "css": [
+        "content/content.css"
+      ],
       "run_at": "document_idle"
     }
   ],

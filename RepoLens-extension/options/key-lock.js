@@ -1,12 +1,22 @@
 /**
- * Optional Touch ID / Windows Hello lock for the keys on the Preferences page.
- * Uses a WebAuthn platform credential; Chromium accepts the extension ID as the
- * RP ID, so changing it would orphan every registered credential.
+ * Optional Touch ID / Windows Hello lock for the keys on the Settings page.
+ * Uses a WebAuthn platform credential. Chromium accepts the extension ID as the
+ * RP ID; Firefox rejects moz-extension:// origins, so it uses
+ * REPOLENS.WEBAUTHN_RP_ID. Changing either orphans every registered credential.
  * This gates the UI only — keys in chrome.storage.local are not encrypted.
  */
 (function (root) {
-  const { STORAGE } = root.REPOLENS;
-  const RP_ID = location.hostname;
+  const { STORAGE, STORE, WEBAUTHN_RP_ID, WEBAUTHN_MIN_FIREFOX } = root.REPOLENS;
+  const RP_ID = STORE === 'firefox' ? WEBAUTHN_RP_ID : location.hostname;
+
+  /** Why the lock can't be used in this browser, or null. */
+  function unavailableReason() {
+    const m = navigator.userAgent.match(/Firefox\/(\d+)/);
+    if (m && parseInt(m[1], 10) < WEBAUTHN_MIN_FIREFOX) {
+      return `The key lock needs Firefox ${WEBAUTHN_MIN_FIREFOX} or later. Update Firefox to use it.`;
+    }
+    return null;
+  }
 
   function toBase64(buffer) {
     let binary = '';
@@ -34,6 +44,7 @@
   }
 
   async function isAvailable() {
+    if (unavailableReason()) return false;
     try {
       return Boolean(root.PublicKeyCredential)
         && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -97,5 +108,5 @@
     await chrome.storage.local.remove(STORAGE.KEY_LOCK);
   }
 
-  root.RepoLensKeyLock = { authName, isAvailable, credentialId, enable, verify, disable, friendlyError };
+  root.RepoLensKeyLock = { authName, isAvailable, unavailableReason, credentialId, enable, verify, disable, friendlyError };
 })(globalThis);

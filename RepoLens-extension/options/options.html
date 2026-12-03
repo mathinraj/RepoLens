@@ -115,6 +115,26 @@
             </details>
           </div>
 
+          <div class="row">
+            <span class="label">GitHub Enterprise <span class="opt">Optional</span></span>
+            <p class="hint ghe-intro">Use RepoLens on your company's GitHub Enterprise Server too. RepoLens asks your browser for access to that one site.</p>
+            <div class="ghe-fields">
+              <input type="text" id="ghe-host" placeholder="github.yourcompany.com" autocomplete="off" spellcheck="false" aria-label="GitHub Enterprise host" />
+              <div class="secret-row">
+                <input type="password" id="ghe-token" placeholder="Token for that server (optional)" autocomplete="off" spellcheck="false" aria-label="GitHub Enterprise token" />
+                <button type="button" class="reveal-btn" data-target="ghe-token">Show</button>
+              </div>
+            </div>
+            <div class="ghe-actions">
+              <button type="button" id="ghe-connect" class="ghe-btn">Connect</button>
+              <button type="button" id="ghe-remove" class="link-btn is-hidden">Remove</button>
+            </div>
+            <div class="check is-hidden" data-key="ghe">
+              <span class="dot"></span>
+              <span class="check-value"></span>
+            </div>
+          </div>
+
           <div class="row row-toggle">
             <div>
               <label for="prefetch-toggle" class="label">Pre-fetch page context</label>
@@ -189,6 +209,7 @@
             <p class="note">
               Keys are stored only in this browser and never synced. Each is sent only to the service that issued it.
               The lock guards this page but doesn't encrypt the stored keys. Your fingerprint or face never leaves your device.
+              <span class="firefox-only is-hidden">The system prompt will name <code>repolensio.vercel.app</code>: that's RepoLens.</span>
             </p>
             <button type="button" id="key-lock-reset" class="link-btn is-hidden">Can't verify? Remove all keys and turn the lock off</button>
           </div>

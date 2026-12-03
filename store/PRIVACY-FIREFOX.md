@@ -1,5 +1,5 @@
 RepoLens Privacy Policy
-Last updated: November 27, 2026
+Last updated: December 3, 2026
 
 RepoLens is a Firefox add-on that answers questions about the GitHub page you are viewing. In short: RepoLens has no servers of its own and does not collect, sell, or share your data. Everything runs in your browser and talks directly to GitHub and to the AI provider you choose (Anthropic, OpenAI, or Google), using credentials you provide.
 
@@ -9,7 +9,7 @@ WHAT REPOLENS ACCESSES
 - Visible content of the current github.com page (pull request title and description, file text, README, commit message): read only when you ask a question, and sent to your selected AI provider with that question.
 - Repository data from the GitHub API (README, diffs, file contents, review comments, CODEOWNERS): fetched from api.github.com to give the AI accurate context, then sent to your selected AI provider with your question.
 - Questions you type: sent to your selected AI provider to answer them.
-- Your AI provider API key(s) and optional GitHub token: stored in your browser. Each key is sent only to the service that issued it.
+- Your AI provider API key(s), optional GitHub token, and optional GitHub Enterprise host and token: stored in your browser. Each key is sent only to the service that issued it.
 - Conversation history (up to 30 questions and answers per repository, or per page if you choose that in Settings): stored in your browser only.
 - Preferences (provider, model, mode, pre-fetch, where the on-page lens is hidden): stored in your browser only.
 - Key lock credential ID (only if you turn on Touch ID / Windows Hello protection): stored in your browser only. Verification is done by your operating system; RepoLens never receives your fingerprint, face, or PIN. The lock is registered under the name repolensio.vercel.app because Firefox requires a web domain for this; nothing is sent to that site.
@@ -22,10 +22,11 @@ THIRD PARTIES
 
 RepoLens sends data only to these services, and only to do what you asked:
 
-- Your selected AI provider receives your question plus the page and repository context needed to answer it, authenticated with your own API key. Only the provider you pick receives data; when you use Compare, each provider you tick receives the same question and context. Each provider's handling of that data is governed by its own terms:
+- Your selected AI provider receives your question plus the page and repository context needed to answer it, authenticated with your own API key. Only the provider you pick receives data; when you use Compare, each provider you tick receives the same question and context. To answer follow-up questions, your last few questions and answers in the same conversation are sent along with your new question. Each provider's handling of that data is governed by its own terms:
   - Anthropic (api.anthropic.com): https://www.anthropic.com/legal/privacy
   - OpenAI (api.openai.com): https://openai.com/policies/privacy-policy
   - Google Gemini API (generativelanguage.googleapis.com): https://ai.google.dev/gemini-api/terms and https://policies.google.com/privacy. Google may use data sent with free-tier Gemini API keys to improve its products.
+- Your GitHub Enterprise Server (only if you add one in Settings): RepoLens asks Firefox for access to that one site, shows the RepoLens lens there, reads its pages when you ask a question, and calls its API (https://<your host>/api/v3) with the token you provide. That data goes to your selected AI provider with your question, like github.com content. Removing the host in Settings gives the access back.
 - GitHub (api.github.com) receives read-only API requests for the repository you are viewing, authenticated with your GitHub token if you provided one: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 If you enable "Pre-fetch page context" and have set a GitHub token, RepoLens requests basic context for repository pages from the GitHub API in the background as you browse github.com. That data goes only to GitHub and is not sent to any AI provider until you ask a question.

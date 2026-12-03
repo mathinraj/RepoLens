@@ -209,7 +209,26 @@ OUTPUT RULES (strict):
     return text;
   }
 
-  function buildMessages({ pageType, question, mode = 'instant', githubContext, pageScrape, page }) {
+  /** Earlier turns sent with a follow-up, oldest first. Caps keep the prompt small. */
+  const HISTORY_TURNS = 4;
+  const HISTORY_ANSWER_CHARS = 1500;
+
+  /** [{ question, answer, pageLabel }] → alternating user/assistant messages. */
+  function historyMessages(history) {
+    if (!Array.isArray(history)) return [];
+    const out = [];
+    for (const h of history.slice(-HISTORY_TURNS)) {
+      const q = String(h?.question || '').trim();
+      let a = String(h?.answer || '').trim();
+      if (!q || !a) continue;
+      if (a.length > HISTORY_ANSWER_CHARS) a = `${a.slice(0, HISTORY_ANSWER_CHARS)}\n…[earlier answer shortened]`;
+      const where = h.pageLabel ? ` (asked on ${String(h.pageLabel).slice(0, 120)})` : '';
+      out.push({ role: 'user', content: `${q}${where}` }, { role: 'assistant', content: a });
+    }
+    return out;
+  }
+
+  function buildMessages({ pageType, question, mode = 'instant', githubContext, pageScrape, page, history }) {
     const system = pickSystemPrompt(pageType, mode);
     const contextBlock = formatContextBlock(githubContext, pageScrape, mode);
 
@@ -223,17 +242,21 @@ OUTPUT RULES (strict):
         (page.branch ? ` branch=${page.branch}` : '')
       : `Page type: ${pageType}`;
 
+    const earlier = historyMessages(history);
     const userContent = [
       pageLine,
       `Mode: ${mode}`,
       '',
       contextBlock || '(No GitHub context available — answer cautiously from the question alone.)',
       '',
+      ...(earlier.length
+        ? ['(Earlier messages in this conversation are above. Use them to understand follow-ups such as "what about the tests?", and answer from the context here.)', '']
+        : []),
       '## Question',
       question,
     ].join('\n');
 
-    return { system, messages: [{ role: 'user', content: userContent }] };
+    return { system, messages: [...earlier, { role: 'user', content: userContent }] };
   }
 
   // ─── Answer cleanup ─────────────────────────────────────────────────────────
@@ -289,5 +312,15 @@ OUTPUT RULES (strict):
     return out.trim() ? out : text.trim();
   }
 
-  root.RepoLensPrompts = { buildMessages, sanitizeAnswer };
+  /**
+   * True while a streaming answer still opens with narration the cleanup can't
+   * separate yet ("Let me look at this PR. Refunds can"), so the panel isn't
+   * shown text that disappears a moment later.
+   */
+  function isUnsettledNarration(text) {
+    const first = (sanitizeAnswer(text) || '').split('\n').find((l) => l.trim()) || '';
+    return NARRATION_LINE.some((re) => re.test(first.trim()));
+  }
+
+  root.RepoLensPrompts = { buildMessages, sanitizeAnswer, isUnsettledNarration };
 })(globalThis);

@@ -3,10 +3,12 @@
  * Never include API keys, tokens, repository names, questions, or answers here.
  */
 (function (root) {
-  const { SITE_URL, REPO_URL, STORAGE, PROVIDERS, DEFAULT_PROVIDER, STORE, RATE } = root.REPOLENS;
+  const { SITE_URL, REPO_URL, AMO_URL, STORAGE, PROVIDERS, DEFAULT_PROVIDER, STORE, RATE } = root.REPOLENS;
 
   function browser() {
     const ua = navigator.userAgent;
+    const firefox = ua.match(/Firefox\/([\d.]+)/);
+    if (firefox) return { name: 'firefox', version: firefox[1] };
     const edge = ua.match(/Edg\/([\d.]+)/);
     if (edge) return { name: 'edge', version: edge[1] };
     const chrome = ua.match(/Chrome\/([\d.]+)/);
@@ -69,10 +71,12 @@
   }
 
   /**
-   * Store reviews page for this install. Store builds carry update_url and their
-   * runtime id is the listing id; unpacked builds fall back to the GitHub repo.
+   * Store reviews page for this install. Firefox: the Add-ons listing. Chromium
+   * store builds carry update_url and their runtime id is the listing id;
+   * unpacked builds fall back to the GitHub repo.
    */
   function reviewUrl() {
+    if (STORE === 'firefox') return AMO_URL ? `${AMO_URL.replace(/\/?$/, '/')}reviews/` : REPO_URL;
     if (!chrome.runtime.getManifest().update_url) return REPO_URL;
     const id = chrome.runtime.id;
     return STORE === 'edge'

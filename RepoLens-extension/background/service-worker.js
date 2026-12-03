@@ -1,21 +1,24 @@
 /**
- * RepoLens background service worker.
+ * RepoLens background script: a service worker in Chrome/Edge, an event page in
+ * Firefox (which loads the dependencies from manifest.firefox.json instead).
  * Routes panel open, page context, pre-fetch, and ASK → GitHub API + the
  * user's chosen AI provider (Anthropic, OpenAI, or Gemini).
  */
 
-importScripts(
-  '../shared/constants.js',
-  '../shared/support.js',
-  '../shared/releases.js',
-  'github.js',
-  'prompts.js',
-  'providers.js'
-);
+if (typeof importScripts === 'function') {
+  importScripts(
+    '../shared/constants.js',
+    '../shared/support.js',
+    '../shared/releases.js',
+    'github.js',
+    'prompts.js',
+    'providers.js'
+  );
+}
 
 const { MSG, MODES, STORAGE, PROVIDERS, DEFAULT_PROVIDER } = self.REPOLENS;
 const GitHub = self.RepoLensGitHub;
-const { buildMessages, sanitizeAnswer } = self.RepoLensPrompts;
+const { buildMessages, sanitizeAnswer, isUnsettledNarration } = self.RepoLensPrompts;
 const Providers = self.RepoLensProviders;
 
 self.addEventListener('unhandledrejection', (e) => {
@@ -37,13 +40,19 @@ const PREF_KEYS = [
   STORAGE.PROVIDER,
   STORAGE.PREFETCH,
   STORAGE.GITHUB_TOKEN,
+  STORAGE.GHE_HOST,
+  STORAGE.GHE_TOKEN,
   ...Object.values(PROVIDERS).flatMap((p) => [p.keyStorage, p.modelStorage]),
 ];
 const stored = {};
 
+const gheHost = () => String(stored[STORAGE.GHE_HOST] || '').toLowerCase();
+
 const prefsReady = chrome.storage.local.get(PREF_KEYS).then((s) => {
   Object.assign(stored, s);
   GitHub.setToken(s[STORAGE.GITHUB_TOKEN] || '');
+  if (gheHost()) GitHub.forHost(gheHost()).setToken(s[STORAGE.GHE_TOKEN] || '');
+  syncEnterpriseScript();
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -56,7 +65,43 @@ chrome.storage.onChanged.addListener((changes, area) => {
     prefetchSignals.clear();
     answerCache.clear();
   }
+  if (changes[STORAGE.GHE_HOST] || changes[STORAGE.GHE_TOKEN]) {
+    if (gheHost()) GitHub.forHost(gheHost()).setToken(stored[STORAGE.GHE_TOKEN] || '');
+    prefetchSignals.clear();
+    answerCache.clear();
+    if (changes[STORAGE.GHE_HOST]) syncEnterpriseScript();
+  }
 });
+
+// ─── GitHub Enterprise ──────────────────────────────────────────────────────
+// The lens runs on github.com from the manifest. For an Enterprise host the
+// user grants access in Settings (optional host permission), and the same
+// content script is registered for that host here.
+
+async function syncEnterpriseScript() {
+  if (!chrome.scripting?.registerContentScripts) return;
+  const id = self.REPOLENS.GHE_SCRIPT_ID;
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [id] }).catch(() => []);
+  if (existing.length) await chrome.scripting.unregisterContentScripts({ ids: [id] }).catch(() => {});
+  const host = gheHost();
+  if (!host) return;
+  const origin = `https://${host}/*`;
+  const granted = await chrome.permissions.contains({ origins: [origin] }).catch(() => false);
+  if (!granted) return;
+  const [cs] = chrome.runtime.getManifest().content_scripts;
+  await chrome.scripting
+    .registerContentScripts([{ id, matches: [origin], js: cs.js, css: cs.css, runAt: 'document_idle' }])
+    .catch((err) => console.warn('[RepoLens SW] Enterprise content script:', err));
+}
+
+chrome.permissions?.onAdded?.addListener(() => syncEnterpriseScript());
+chrome.permissions?.onRemoved?.addListener(() => syncEnterpriseScript());
+
+/** The GitHub client for a page: github.com, or the configured Enterprise host (never any other host). */
+function clientFor(page) {
+  const host = String(page?.host || 'github.com').toLowerCase();
+  return host !== 'github.com' && host === gheHost() ? GitHub.forHost(host) : GitHub;
+}
 
 function prefetchEnabled() {
   return stored[STORAGE.PREFETCH] !== false;
@@ -177,7 +222,8 @@ if (chrome.sidePanel?.setOptions) {
 // (our host permission); an empty url therefore means "not GitHub".
 function isGitHubUrl(url) {
   try {
-    return new URL(url).hostname === GITHUB_HOST;
+    const host = new URL(url).hostname.toLowerCase();
+    return host === GITHUB_HOST || (Boolean(gheHost()) && host === gheHost());
   } catch {
     return false;
   }
@@ -256,8 +302,16 @@ function togglePanel(tab) {
 
 // The toolbar icon opens popup/popup.html (manifest default_popup), so
 // action.onClicked never fires; the popup and keyboard shortcut drive the panel.
-chrome.commands?.onCommand?.addListener((command, tab) => {
-  if (command === 'toggle-panel') togglePanel(tab);
+// Without a side panel API (Firefox), the shortcut toggles the in-page drawer
+// that content/content.js docks into the GitHub page.
+chrome.commands?.onCommand?.addListener(async (command, tab) => {
+  if (command !== 'toggle-panel') return;
+  if (chrome.sidePanel) {
+    togglePanel(tab);
+    return;
+  }
+  const target = tab?.id != null ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (target?.id != null) chrome.tabs.sendMessage(target.id, { type: MSG.DRAWER_TOGGLE }).catch(() => {});
 });
 
 // ─── Pre-fetch on tab navigation ────────────────────────────────────────────
@@ -265,6 +319,7 @@ chrome.commands?.onCommand?.addListener((command, tab) => {
 function makePageKey(page) {
   if (!page?.org || !page?.repo) return null;
   const parts = [page.type, page.org, page.repo];
+  if (page.host && page.host !== 'github.com') parts.unshift(page.host);
   if (page.prNumber != null) parts.push(`pr${page.prNumber}`);
   if (page.filePath) parts.push(page.filePath);
   if (page.sha) parts.push(page.sha);
@@ -314,13 +369,13 @@ function buildPrefetchSignals(ctx) {
 async function prefetchContext(page) {
   await prefsReady;
   // Unauthenticated GitHub quota (60 req/h) is too small to spend on prefetch.
-  if (!prefetchEnabled() || !GitHub.hasToken()) return;
+  if (!prefetchEnabled() || !clientFor(page).hasToken()) return;
   const key = makePageKey(page);
   if (!key || prefetchInFlight.has(key) || prefetchSignals.has(key)) return;
 
   prefetchInFlight.add(key);
   try {
-    const ctx = await GitHub.getInstantContext(toContextPage(page));
+    const ctx = await clientFor(page).getInstantContext(toContextPage(page));
     const signals = buildPrefetchSignals(ctx);
     prefetchSignals.set(key, signals);
     chrome.runtime.sendMessage({ type: MSG.PREFETCH_DONE, page, signals }).catch(() => {});
@@ -380,6 +435,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (typeof message.tabId === 'number') closePanel(message.tabId, message.windowId);
     sendResponse({ ok: true });
     return false;
+  }
+
+  // ─── From the Firefox in-page drawer ──────────────────────────────────────
+  // Its framed panel only gets runtime, storage and i18n, so these run here.
+  if (message.type === MSG.GET_TAB_ID) {
+    sendResponse({ tabId: sender.tab?.id ?? null });
+    return false;
+  }
+
+  if (message.type === MSG.OPEN_OPTIONS) {
+    chrome.runtime.openOptionsPage();
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message.type === MSG.LIST_MODELS) {
+    Providers.listModels(message.providerId, message.apiKey)
+      .then((models) => sendResponse({ models }))
+      .catch((err) => sendResponse({ error: err?.message || String(err) }));
+    return true;
   }
 
   if (message.type === MSG.GET_PAGE_INFO) {
@@ -510,8 +585,10 @@ async function handleAskMessage(message, safeSend, signal) {
   const page = message.page || (typeof message.tabId === 'number' ? pageInfoByTab.get(message.tabId) : null) || {};
 
   const pageKey = makePageKey(page);
+  // A follow-up's answer depends on the earlier turns, so only fresh questions are cached.
+  const hasHistory = Array.isArray(message.history) && message.history.length > 0;
   const cacheKeyFor = (t) =>
-    message.cacheable && pageKey ? `${pageKey}:${mode}:${t.provider.id}:${t.model}:${question}` : null;
+    message.cacheable && !hasHistory && pageKey ? `${pageKey}:${mode}:${t.provider.id}:${t.model}:${question}` : null;
 
   // Serve cached answers first; only the rest need page and GitHub context.
   const pending = [];
@@ -537,7 +614,8 @@ async function handleAskMessage(message, safeSend, signal) {
   if (page.org && page.repo) {
     try {
       const ctxPage = toContextPage(page);
-      githubContext = mode === MODES.DEEP ? await GitHub.getDeepContext(ctxPage) : await GitHub.getInstantContext(ctxPage);
+      const gh = clientFor(page);
+      githubContext = mode === MODES.DEEP ? await gh.getDeepContext(ctxPage) : await gh.getInstantContext(ctxPage);
     } catch (err) {
       contextError = err.message || String(err);
     }
@@ -550,6 +628,7 @@ async function handleAskMessage(message, safeSend, signal) {
     githubContext,
     pageScrape,
     page,
+    history: message.history,
   });
 
   // Port messages reset the service worker's 30s idle timer during long streams.
@@ -561,12 +640,36 @@ async function handleAskMessage(message, safeSend, signal) {
     }
   };
 
+  // Stream the answer so far to the panel, at most every PARTIAL_MS. The whole
+  // cleaned-up text is sent each time, so narration stripping stays correct as
+  // the answer grows.
+  const PARTIAL_MS = 140;
+
   async function answerWith({ provider, apiKey, model }) {
-    const result = await Providers.streamCompletion(
-      provider.id,
-      { apiKey, system, messages, maxTokens: maxTokensFor(provider.id, mode), model },
-      { signal, onChunk }
-    );
+    let soFar = '';
+    let timer = null;
+    let lastSent = 0;
+    const flush = () => {
+      timer = null;
+      if (isUnsettledNarration(soFar)) return;
+      lastSent = Date.now();
+      safeSend({ type: MSG.ASK_PARTIAL, providerId: provider.id, text: sanitizeAnswer(soFar) });
+    };
+    const onText = (delta) => {
+      soFar += delta;
+      onChunk();
+      if (!timer) timer = setTimeout(flush, Math.max(0, PARTIAL_MS - (Date.now() - lastSent)));
+    };
+    let result;
+    try {
+      result = await Providers.streamCompletion(
+        provider.id,
+        { apiKey, system, messages, maxTokens: maxTokensFor(provider.id, mode), model },
+        { signal, onChunk: onText }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
     if (!result.fullText.trim()) {
       throw Object.assign(
         new Error(`${provider.label} returned an empty answer (the model may have used its whole token budget on reasoning). Try again or pick another model.`),

@@ -2,7 +2,7 @@
  * RepoLens What's new — release notes from GitHub Releases + update prompt.
  */
 (function () {
-  const { STORAGE, RELEASES_URL, CHANGELOG_URL, CHROME_STORE_URL, STORE } = globalThis.REPOLENS;
+  const { STORAGE, RELEASES_URL, CHANGELOG_URL, CHROME_STORE_URL, STORE, AMO_URL } = globalThis.REPOLENS;
   const Releases = globalThis.RepoLensReleases;
 
   const $ = (id) => document.getElementById(id);
@@ -80,6 +80,30 @@
     root.appendChild(p);
   }
 
+  // Firefox: temporary add-ons (about:debugging) can't update, and there is no
+  // runtime.requestUpdateCheck; Add-ons installs are updated by Firefox itself.
+  async function renderFirefoxUpdate(update) {
+    const self = await chrome.management.getSelf().catch(() => null);
+    const text = $('update-text');
+    const btn = $('update-btn');
+    if (self?.installType !== 'development') {
+      text.textContent = 'Firefox installs add-on updates automatically. To get it now, open about:addons, click the gear, and choose Check for Updates.';
+      btn.classList.add('is-hidden');
+      return;
+    }
+    text.textContent = 'Download the new Firefox zip, then load it again from about:debugging → This Firefox → Load Temporary Add-on.';
+    if (AMO_URL) {
+      const store = document.createElement('a');
+      store.href = AMO_URL;
+      store.target = '_blank';
+      store.rel = 'noopener';
+      store.textContent = 'Firefox Add-ons';
+      text.append(' Or install it from ', store, ' to get updates automatically.');
+    }
+    btn.textContent = 'Download';
+    btn.addEventListener('click', () => chrome.tabs.create({ url: update.url || `${RELEASES_URL}/latest` }));
+  }
+
   async function renderUpdate() {
     await Releases.checkForUpdate();
     const update = await Releases.availableUpdate();
@@ -87,6 +111,11 @@
 
     $('update').classList.remove('is-hidden');
     $('update-title').textContent = `RepoLens v${update.version} is available`;
+
+    if (STORE === 'firefox') {
+      renderFirefoxUpdate(update);
+      return;
+    }
 
     // Installed from a GitHub release zip (no store update_url): Chrome can't
     // update it, so point at the download instead.

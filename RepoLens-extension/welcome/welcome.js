@@ -5,6 +5,8 @@
   const { STORAGE, PROVIDERS, DEFAULT_PROVIDER, SITE_URL, SAMPLE_PR_URL } = globalThis.REPOLENS;
 
   const $ = (id) => document.getElementById(id);
+  const firefox = globalThis.REPOLENS.STORE === 'firefox';
+  document.querySelectorAll(firefox ? '.not-firefox' : '.firefox-only').forEach((el) => el.remove());
 
   $('version').textContent = `v${chrome.runtime.getManifest().version} · Free & open source`;
   $('privacy-link').href = `${SITE_URL}/privacy.html`;
@@ -92,8 +94,14 @@
 
   async function initPinBanner() {
     const { [STORAGE.PIN_PROMPT_DISMISSED]: dismissed } = await chrome.storage.local.get(STORAGE.PIN_PROMPT_DISMISSED);
+    if (dismissed) return;
     const pinned = await isPinned();
-    if (dismissed || pinned === null || pinned) return;
+    // Firefox can't report whether the icon is pinned: show the steps until dismissed.
+    if (pinned === null) {
+      banner.classList.remove('is-hidden');
+      return;
+    }
+    if (pinned) return;
 
     banner.classList.remove('is-hidden');
     const timer = setInterval(async () => {
