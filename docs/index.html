@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>RepoLens · Ask AI about any GitHub repo, PR, file, or commit</title>
-  <meta name="description" content="RepoLens is a free Chrome extension that answers questions about the GitHub repo, pull request, file, or commit you're viewing. Bring your own Claude, ChatGPT (OpenAI), or Gemini key. No servers, no tracking.">
-  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="RepoLens is a free browser extension for Chrome, Edge, and Firefox that answers questions about the GitHub repo, pull request, file, or commit you're viewing. Bring your own Claude, ChatGPT (OpenAI), or Gemini key. No servers, no tracking.">
+  <meta name="color-scheme" content="light dark">
   <meta name="google-site-verification" content="7OHgQl0_ZtSYxF2eXQIzCUngjx1qjT4jGzC4Nbg8K-Q">
   <link rel="canonical" href="https://repolensio.vercel.app/">
   <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
@@ -16,17 +16,16 @@
   <meta property="og:url" content="https://repolensio.vercel.app/">
   <meta property="og:image" content="https://repolensio.vercel.app/assets/logo-128.png">
   <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="/scrollcraft.css">
-  <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/site.css">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "RepoLens",
     "applicationCategory": "DeveloperApplication",
-    "operatingSystem": "Chrome, Edge",
+    "operatingSystem": "Chrome, Edge, Firefox",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "description": "Ask AI about any GitHub repo, pull request, file, or commit in a side panel. Bring your own Claude, ChatGPT (OpenAI), or Gemini key.",
+    "description": "Ask AI about any GitHub repo, pull request, file, or commit in a panel beside the code. Bring your own Claude, ChatGPT (OpenAI), or Gemini key.",
     "url": "https://repolensio.vercel.app/",
     "installUrl": ["https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci", "https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/"],
     "author": { "@type": "Person", "name": "Mathinraj", "url": "https://mathinraj.is-a.dev/" }
@@ -36,174 +35,172 @@
 <body>
 <a class="skip" href="#install">Skip to install</a>
 
-<main>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="30" height="30">RepoLens</a>
+    <nav class="nav-links" aria-label="Site">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/changelog.html">Changelog</a>
+      <a class="cta" data-primary href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Add to Chrome</a>
+    </nav>
+  </div>
+</header>
 
-  <!-- 1 · RECOGNITION -->
-  <section class="hero" data-sc-act="flow">
-    <a class="wordmark" href="/" aria-label="RepoLens home">Repo<span>Lens</span></a>
-    <a class="top-link" href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Get RepoLens</a>
-
-    <h1 class="poster" data-sc-cue="0 1 0 0">
-      <span class="poster__line">41 files.</span>
-      <span class="poster__line poster__line--thin">3 lines.</span>
-    </h1>
-
-    <div class="hero__foot">
-      <p class="hero__lede"><strong>RepoLens reads the GitHub page you're on</strong> (a repo, a pull request, a file, or a commit) and answers your questions in a side panel, with your own Claude, ChatGPT, or Gemini key.</p>
-      <a class="line-link" href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Get RepoLens, free</a>
+<main class="wrap">
+  <section class="hero">
+    <a class="eyebrow" href="/changelog.html#v1.2.2"><i></i>New in 1.2.2: live answers, follow-ups, GitHub Enterprise</a>
+    <h1>Stop reading code <em>line by line.</em></h1>
+    <p class="hero__sub">Open any repo, pull request, file or commit on GitHub and just ask. RepoLens answers in a panel beside the code, using your own Claude, ChatGPT or Gemini key.</p>
+    <div class="ctas">
+      <a class="btn" data-primary href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Add to Chrome, it's free</a>
+      <a class="btn btn-ghost" data-secondary href="https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/">Add to Firefox</a>
     </div>
+    <p class="hero__fine">Also works in Edge · Open source under MIT</p>
+
+    <figure class="hero__shot" aria-label="RepoLens answering a question beside a sample pull request">
+      <div class="win">
+        <div class="win__bar" aria-hidden="true">
+          <span class="win__dots"><i></i><i></i><i></i></span>
+          <span class="win__url">github.com/acme/payments/pull/482</span>
+          <img class="win__ext" src="/assets/logo.svg" alt="">
+        </div>
+        <div class="win__body">
+          <div class="gh" aria-hidden="true">
+            <p class="gh__title">Add idempotency keys to refunds <span>#482</span></p>
+            <p class="gh__meta"><span class="gh__pill">Open</span> 41 files changed · <span style="color:var(--m-addt)">+2,318</span> <span style="color:var(--m-delt)">−904</span></p>
+            <p class="gh__tabs"><span>Conversation</span><span>Commits 12</span><span class="on">Files changed 41</span></p>
+            <div class="diff">
+              <div class="h">src/refunds/RefundService.java</div>
+              <div>@@ -88,14 +88,31 @@ public class RefundService {</div>
+              <div class="d">-    public Refund issue(RefundRequest req) {</div>
+              <div class="a">+    public Refund issue(RefundRequest req, String key) {</div>
+              <div class="a">+        guard.claim(key).orElseThrow(DuplicateRefund::new);</div>
+              <div>         Payment payment = payments.find(req.paymentId());</div>
+              <div class="d">-        return processor.refund(payment, req.amount());</div>
+              <div class="a">+        Refund refund = processor.refund(payment, req.amount());</div>
+              <div class="a">+        guard.complete(key, refund.id());</div>
+              <div class="a">+        audit.record(RefundIssued.of(refund));</div>
+              <div>     }</div>
+              <div class="h">db/migrations/0142_refund_requests.sql</div>
+              <div class="a">+CREATE UNIQUE INDEX refund_requests_key ON refund_requests (key);</div>
+            </div>
+          </div>
+          <div class="lens">
+            <div class="lens__head"><img class="win__ext" src="/assets/logo.svg" alt=""><div><b>RepoLens</b><small>acme/payments #482</small></div><span class="lens__kind">PR</span></div>
+            <div class="lens__chips"><span>Summarize this PR</span><span>What's the risk?</span><span>Enough tests?</span></div>
+            <p class="lens__ask">What's the risk of this change?</p>
+            <div class="lens__ans">
+              <div class="lens__ais"><span class="on">Claude</span><span>ChatGPT</span><span>Gemini</span></div>
+              <b>Medium, mostly from the migration.</b>
+              <ul>
+                <li>The new unique index briefly locks <code>refund_requests</code></li>
+                <li>Retries now fail fast with <code>DuplicateRefund</code></li>
+                <li>Tests cover the guard, not processor timeouts</li>
+              </ul>
+              <p class="lens__note">Sample answer on a sample pull request.</p>
+            </div>
+            <div class="lens__box" aria-hidden="true"><span>Ask a follow-up…</span><i></i></div>
+          </div>
+        </div>
+      </div>
+    </figure>
   </section>
 
-  <!-- 2 · UNEASE (authored silence) -->
-  <section class="quiet" data-sc-act="flow">
-    <div class="quiet__text" data-sc-in data-sc-stagger="80">
-      <p>A review request lands. Forty-one files, two thousand lines of diff.</p>
-      <p class="quiet__soft">You open the first file, then the second, and you still can't say what it does.</p>
-    </div>
+  <section class="section" id="how">
+    <ol class="steps">
+      <li class="reveal"><b>1</b><h3>Add your key</h3><p>Claude, ChatGPT or Gemini. A free Gemini key works. It stays in your browser.</p></li>
+      <li class="reveal"><b>2</b><h3>Open GitHub</h3><p>RepoLens sees whether you're on a repo, pull request, file or commit.</p></li>
+      <li class="reveal"><b>3</b><h3>Ask anything</h3><p>Answers appear as the AI writes them. Follow up as much as you like.</p></li>
+    </ol>
   </section>
 
-  <!-- 3 · RELIEF (the peak): the file list folds into the answer -->
-  <section class="fold" id="how" data-sc-act="pin" data-sc-span="3.4">
-    <div data-sc-stage class="fold__stage">
-      <p class="fold__label" aria-hidden="true">Sample pull request · acme/payments #482 · 41 files changed</p>
+  <section class="section kinds" id="features">
+    <div class="reveal">
+      <p class="kicker">Knows where you are</p>
+      <h2 class="title">Questions that fit <em>the page.</em></h2>
+      <p class="lead">Every kind of GitHub page gets its own suggested questions, and you can always type your own.</p>
+      <div class="modes">
+        <p><strong>Instant</strong> reads the page, the diff and the README.</p>
+        <p><strong>Deep</strong> also pulls changed files, review comments, linked issues, configs and CODEOWNERS.</p>
+      </div>
+    </div>
+    <ul class="kinds__list">
+      <li class="reveal"><b>Repo</b><span>What does this repo do? Where are the entry points? What's the stack?</span></li>
+      <li class="reveal"><b>Pull request</b><span>What's the risk? Does it touch auth, payments or schemas? Are there enough tests?</span></li>
+      <li class="reveal"><b>File</b><span>What is this file's job? What depends on it? Who owns it?</span></li>
+      <li class="reveal"><b>Commit</b><span>What changed, and why? How far does it reach?</span></li>
+    </ul>
+  </section>
 
-      <ol class="fold__files" aria-label="Files changed in the sample pull request">
-        <li style="--i:0">db/migrations/0142_refund_requests.sql</li>
-        <li style="--i:1">db/migrations/0143_refund_requests_index.sql</li>
-        <li style="--i:2">src/refunds/RefundService.java</li>
-        <li style="--i:3">src/refunds/IdempotencyGuard.java</li>
-        <li style="--i:4">src/refunds/RefundRepository.java</li>
-        <li style="--i:5">src/refunds/RetryPolicy.java</li>
-        <li style="--i:6">src/refunds/model/RefundRequest.java</li>
-        <li style="--i:7">src/refunds/model/RefundStatus.java</li>
-        <li style="--i:8">src/refunds/events/RefundIssued.java</li>
-        <li style="--i:9">src/refunds/events/RefundRejected.java</li>
-        <li style="--i:10">src/api/RefundController.java</li>
-        <li style="--i:11">src/api/dto/RefundDto.java</li>
-        <li style="--i:12">src/api/dto/RefundResponse.java</li>
-        <li style="--i:13">src/api/errors/DuplicateRefund.java</li>
-        <li style="--i:14">src/processor/StripeClient.java</li>
-        <li style="--i:15">src/processor/ProcessorGateway.java</li>
-        <li style="--i:16">src/audit/AuditLog.java</li>
-        <li style="--i:17">src/audit/AuditEntry.java</li>
-        <li style="--i:18">src/config/RefundConfig.java</li>
-        <li style="--i:19">src/config/FeatureFlags.java</li>
-        <li style="--i:20">config/application.yml</li>
-        <li style="--i:21">config/application-prod.yml</li>
-        <li style="--i:22">ops/alerts.yml</li>
-        <li style="--i:23">ops/dashboards/refunds.json</li>
-        <li style="--i:24">docs/refunds.md</li>
-        <li style="--i:25">docs/runbooks/duplicate-refunds.md</li>
-        <li style="--i:26">CODEOWNERS</li>
-        <li style="--i:27">test/refunds/RefundServiceTest.java</li>
-        <li style="--i:28">test/refunds/IdempotencyGuardTest.java</li>
-        <li style="--i:29">test/refunds/RetryPolicyTest.java</li>
-        <li style="--i:30">test/refunds/RefundRepositoryTest.java</li>
-        <li style="--i:31">test/api/RefundControllerTest.java</li>
-        <li style="--i:32">test/api/DuplicateRefundTest.java</li>
-        <li style="--i:33">test/processor/StripeClientTest.java</li>
-        <li style="--i:34">test/audit/AuditLogTest.java</li>
-        <li style="--i:35">test/fixtures/refunds.json</li>
-        <li style="--i:36">test/fixtures/processor-responses.json</li>
-        <li style="--i:37">test/integration/RefundFlowIT.java</li>
-        <li style="--i:38">test/integration/MigrationIT.java</li>
-        <li style="--i:39">build.gradle</li>
-        <li style="--i:40">README.md</li>
-      </ol>
-
-      <div class="fold__answer">
-        <h2 class="fold__q" data-sc-cue="0.40 1 0.08 0.02">Summarize this PR in plain English.</h2>
-        <p class="fold__a" data-sc-cue="0.50 1 0.08 0.02">Refunds can't be issued twice now.</p>
-        <p class="fold__a" data-sc-cue="0.60 1 0.08 0.02">A key is checked before every refund.</p>
-        <p class="fold__a" data-sc-cue="0.70 1 0.08 0.02">The migration briefly locks the table.</p>
-        <p class="fold__meta" data-sc-cue="0.80 1 0.08 0.02">Sample answer. In the extension it streams into the side panel, next to the PR.</p>
+  <section class="section" id="providers">
+    <div class="ai reveal">
+      <div>
+        <p class="kicker">Your AI, your key</p>
+        <h2 class="title">Ask one AI, <em>or three at once.</em></h2>
+        <p class="lead">RepoLens calls the provider you pick directly, with your own API key. No RepoLens account and no subscription. Add more than one key to compare answers side by side.</p>
+        <p class="ai__more">Add a GitHub token for private repositories and higher limits. GitHub Enterprise Server works too.</p>
+      </div>
+      <div class="compare" aria-label="Sample of Compare mode">
+        <p class="compare__q">Summarize this PR</p>
+        <div class="compare__cols">
+          <div><b><i style="background:#d97757"></i>Claude</b><p>Refunds can't be issued twice now. A key is checked first.</p></div>
+          <div><b><i style="background:#10a37f"></i>ChatGPT</b><p>Adds idempotency keys and a unique index to refunds.</p></div>
+          <div><b><i style="background:#4285f4"></i>Gemini</b><p>Duplicate refunds are blocked. Watch the migration lock.</p></div>
+        </div>
+        <p class="compare__note">Sample answers. In the panel, each AI gets its own tab.</p>
       </div>
     </div>
   </section>
 
-  <!-- 4 · CURIOSITY: page types wiped in -->
-  <section class="kinds" id="features" data-sc-act="flow">
-    <h2 class="kinds__title">It reads the room.</h2>
-    <ul class="kinds__list">
-      <li class="kind">
-        <span class="kind__word" data-sc-reveal="left" data-sc-reveal-at="0.12 0.30">Repo</span>
-        <span class="kind__qs">What does this repo do? Where are the entry points? What's the stack?</span>
-      </li>
-      <li class="kind">
-        <span class="kind__word" data-sc-reveal="left" data-sc-reveal-at="0.24 0.42">Pull request</span>
-        <span class="kind__qs">What's the risk? Does it touch auth, payments, or schemas? Are there enough tests?</span>
-      </li>
-      <li class="kind">
-        <span class="kind__word" data-sc-reveal="left" data-sc-reveal-at="0.36 0.54">File</span>
-        <span class="kind__qs">What is this file's job? What depends on it? Who owns it?</span>
-      </li>
-      <li class="kind">
-        <span class="kind__word" data-sc-reveal="left" data-sc-reveal-at="0.48 0.66">Commit</span>
-        <span class="kind__qs">What changed, and why? How far does it reach?</span>
-      </li>
+  <section class="section trust" id="privacy">
+    <div class="reveal">
+      <p class="kicker">Privacy</p>
+      <h2 class="title">There is <em>no RepoLens server.</em></h2>
+      <p class="lead">Keys stay in your browser and are never synced. Page content is read only when you ask a question.</p>
+      <a class="trust__link" href="/privacy.html">Read the privacy policy</a>
+    </div>
+    <ul class="paths">
+      <li class="reveal">Your browser <i aria-hidden="true">→</i> GitHub</li>
+      <li class="reveal">Your browser <i aria-hidden="true">→</i> the AI you chose</li>
+      <li class="reveal none">Nothing else. No analytics, no tracking.</li>
     </ul>
-    <p class="kinds__modes"><strong>Instant</strong> reads the page, the diff, and the README. <strong>Deep</strong> also pulls changed files, review comments, linked issues, configs, and CODEOWNERS.</p>
   </section>
 
-  <!-- 5 · CONTROL: your AI -->
-  <section class="ai" id="providers" data-sc-act="flow">
-    <div class="ai__names" data-sc-in data-sc-stagger="70">
-      <p>Claude.</p>
-      <p>ChatGPT.</p>
-      <p>Gemini.</p>
+  <section class="install reveal" id="install">
+    <p class="kicker">Get started</p>
+    <h2 class="title">Free. Ready <em>in a minute.</em></h2>
+    <ol class="install__steps">
+      <li>Add RepoLens to your browser</li>
+      <li>Paste an AI key on the welcome page</li>
+      <li>Open any GitHub page and press the lens</li>
+    </ol>
+    <div class="ctas">
+      <a class="btn" data-primary href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Add to Chrome</a>
+      <a class="btn btn-ghost" data-secondary href="https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/">Add to Firefox</a>
     </div>
-    <div class="ai__terms" data-sc-in data-sc-stagger="60">
-      <h2>Your AI, your key.</h2>
-      <p>RepoLens calls the provider you pick, directly, with your own API key. No RepoLens account and no subscription. Switch providers or models from the side panel, or ask several at once and compare their answers. A free Gemini key works too.</p>
-      <p>Add a GitHub token if you want private repositories and higher GitHub limits.</p>
-    </div>
+    <ul class="stores" aria-label="Store listings">
+      <li><a href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Chrome Web Store</a> <span class="live">Available</span></li>
+      <li><a href="https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/">Firefox Add-ons</a> <span class="live">Available</span></li>
+      <li>Microsoft Edge Add-ons <span>Coming soon</span></li>
+    </ul>
+    <p class="install__edge">On Edge today? Download the Edge zip from the <a href="https://github.com/mathinraj/RepoLens/releases/latest">latest release</a>, open <code>edge://extensions</code>, turn on Developer mode, and load the unzipped folder.</p>
   </section>
-
-  <!-- 6 · TRUST: the inverted cut -->
-  <section class="trust" id="privacy" data-sc-act="pin" data-sc-span="1.8">
-    <div data-sc-stage class="trust__stage">
-      <h2 class="trust__claim" data-sc-cue="0 1 0 0.02" data-sc-kinetic="lines">There is no RepoLens server.</h2>
-      <ul class="trust__paths">
-        <li data-sc-cue="0.18 1 0.1 0.02"><span>Your browser</span> <i aria-hidden="true">→</i> <span>GitHub</span></li>
-        <li data-sc-cue="0.30 1 0.1 0.02"><span>Your browser</span> <i aria-hidden="true">→</i> <span>the AI you chose</span></li>
-        <li data-sc-cue="0.42 1 0.1 0.02" class="trust__none">Nothing else. No analytics, no tracking, keys never synced.</li>
-      </ul>
-      <a class="trust__link" href="/privacy.html" data-sc-cue="0.5 1 0.1 0.02">Read the privacy policy</a>
-    </div>
-  </section>
-
-  <!-- 7 · RESOLVE: the quietest close -->
-  <section class="close" id="install" data-sc-act="flow">
-    <div class="close__body">
-      <h2 class="close__title">Free. Ready in a minute.</h2>
-      <ol class="close__steps">
-        <li>Add RepoLens from the Chrome Web Store or Firefox Add-ons.</li>
-        <li>Paste a Claude, ChatGPT, or Gemini key in the welcome page.</li>
-        <li>Open any GitHub page and press the lens.</li>
-      </ol>
-      <a class="line-link line-link--close" href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Get RepoLens</a>
-      <ul class="close__stores" aria-label="Store listings">
-        <li><a href="https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci">Chrome Web Store</a> <span class="is-live">Available</span></li>
-        <li>Microsoft Edge Add-ons <span>Coming soon</span></li>
-        <li><a href="https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/">Firefox Add-ons</a> <span class="is-live">Available</span></li>
-      </ul>
-      <p class="close__edge">On Edge today? Download the Edge zip from the <a href="https://github.com/mathinraj/RepoLens/releases/latest">latest release</a>, open <code>edge://extensions</code>, turn on Developer mode, and load the unzipped folder.</p>
-    </div>
-
-    <footer class="colophon">
-      <span>RepoLens, made by <a href="https://mathinraj.is-a.dev/">Mathinraj</a>. Not affiliated with GitHub, Anthropic, OpenAI, or Google.</span>
-      <nav aria-label="Site">
-        <a href="/changelog.html">Changelog</a>
-        <a href="/privacy.html">Privacy</a>
-        <a href="/feedback.html">Feedback</a>
-        <a href="https://github.com/mathinraj/RepoLens">Source</a>
-      </nav>
-    </footer>
-  </section>
-
 </main>
 
-<script src="/scrollcraft.js"></script>
+<footer class="footer">
+  <div class="wrap">
+    <span>RepoLens, made by <a href="https://mathinraj.is-a.dev/">Mathinraj</a>. Not affiliated with GitHub, Anthropic, OpenAI, or Google.</span>
+    <nav aria-label="Footer">
+      <a href="/changelog.html">Changelog</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/feedback.html">Feedback</a>
+      <a href="https://github.com/mathinraj/RepoLens">Source</a>
+    </nav>
+  </div>
+</footer>
+
 <script src="/home.js"></script>
 </body>
 </html>

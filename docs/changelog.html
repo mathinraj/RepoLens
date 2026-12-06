@@ -13,18 +13,22 @@
 <body>
   <header class="nav">
     <div class="wrap">
-      <a class="brand" href="/">Repo<span>Lens</span></a>
-      <nav class="nav-links">
-        <a href="/#features">Features</a>
+      <a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="30" height="30">RepoLens</a>
+      <nav class="nav-links" aria-label="Site">
+        <a href="/#how">How it works</a>
         <a href="/privacy.html">Privacy</a>
+        <a href="/changelog.html">Changelog</a>
         <a class="cta" href="/#install">Get RepoLens</a>
       </nav>
     </div>
   </header>
 
-  <main class="prose changelog">
-    <h1 class="page-title">Changelog</h1>
-    <p class="lede-sm">What changed in each release. Releases are also on <a href="https://github.com/mathinraj/RepoLens/releases">GitHub</a>.</p>
+  <div class="wrap">
+    <header class="page-head">
+      <h1 class="page-title">Changelog</h1>
+      <p class="lede-sm">What changed in each release. Releases are also on <a href="https://github.com/mathinraj/RepoLens/releases">GitHub</a>.</p>
+    </header>
+    <main class="prose changelog">
 
     <article class="release" id="v1.2.2">
       <header class="release__head">
@@ -116,6 +120,7 @@
       </ul>
     </article>
   </main>
+  </div>
 
   <footer class="footer">
     <div class="wrap">
