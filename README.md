@@ -14,8 +14,9 @@
 ![Powered by](https://img.shields.io/badge/AI-Claude%20%7C%20ChatGPT%20%7C%20Gemini-6e40c9?style=for-the-badge)
 [![Chrome Web Store](https://img.shields.io/badge/Chrome%20Web%20Store-Install-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci)
 [![Firefox Add-ons](https://img.shields.io/badge/Firefox%20Add--ons-Install-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/)
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Edge%20Add--ons-Install-0078D7?style=for-the-badge&logo=microsoftedge&logoColor=white)](https://microsoftedge.microsoft.com/addons/detail/repolens-%E2%80%93-ai-answers-for/ojmbadnopajnjgpnhchlhndloikaampe)
 
-**[Add to Chrome](https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci)** · **[Add to Firefox](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/)** · [Website](https://repolensio.vercel.app) · [Changelog](https://repolensio.vercel.app/changelog.html)
+**[Add to Chrome](https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci)** · **[Add to Firefox](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/)** · **[Add to Edge](https://microsoftedge.microsoft.com/addons/detail/repolens-%E2%80%93-ai-answers-for/ojmbadnopajnjgpnhchlhndloikaampe)** · [Website](https://repolensio.vercel.app) · [Changelog](https://repolensio.vercel.app/changelog.html)
 
 <br>
 
@@ -120,7 +121,7 @@ the right questions for each.
 
 ## 🚀 Get it running
 
-1. Install RepoLens from the [Chrome Web Store](https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/). On Edge (Add-ons listing coming soon), download `repolens-<version>-edge.zip` from the [latest release](https://github.com/mathinraj/RepoLens/releases/latest), unzip it, open `edge://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the unzipped folder. For development, load `RepoLens-extension/` the same way.
+1. Install RepoLens from the [Chrome Web Store](https://chromewebstore.google.com/detail/repolens-%E2%80%93-ai-answers-for/khjmcbpiaknmadpolbifmjacjieeogci), [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/repolens-%E2%80%93-ai-answers-for/ojmbadnopajnjgpnhchlhndloikaampe), or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/repolens-ai-answers-for-github/). For development, open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked**, and pick `RepoLens-extension/`.
 2. The welcome page opens; click **Open Settings**, pick a provider, and paste its API key: [Anthropic](https://console.anthropic.com/settings/keys), [OpenAI](https://platform.openai.com/api-keys), or [Google Gemini](https://aistudio.google.com/app/apikey).
 3. Optionally add a **GitHub token** (see below).
 4. Open any [github.com](https://github.com) page and click the blue lens on the page, the toolbar icon → **Open RepoLens panel**, or press <kbd>Ctrl/Cmd</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>. Ask away 🎉

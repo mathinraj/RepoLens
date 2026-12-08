@@ -187,7 +187,6 @@ code, kbd { font-family: var(--mono); font-size: 0.86em; padding: 0.05em 0.35em;
 .stores li { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: color-mix(in oklab, var(--surface) 60%, transparent); }
 .stores span { font-size: 0.78rem; color: var(--sky-soft); }
 .stores .live { color: var(--ok); font-weight: 600; }
-.install__edge { margin: 22px auto 0; max-width: 62ch; font-size: 0.88rem; color: var(--sky-soft); }
 
 /* ─── Inner pages ─────────────────────────────────────────────────────── */
 .page-head { border-radius: 28px; background: var(--sky); color: var(--sky-ink); padding: clamp(40px, 7vw, 72px) clamp(24px, 5vw, 56px); margin-top: 8px; }

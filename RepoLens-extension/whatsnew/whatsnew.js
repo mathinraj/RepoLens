@@ -2,7 +2,7 @@
  * RepoLens What's new — release notes from GitHub Releases + update prompt.
  */
 (function () {
-  const { STORAGE, RELEASES_URL, CHANGELOG_URL, CHROME_STORE_URL, STORE, AMO_URL } = globalThis.REPOLENS;
+  const { STORAGE, RELEASES_URL, CHANGELOG_URL, CHROME_STORE_URL, EDGE_STORE_URL, STORE, AMO_URL } = globalThis.REPOLENS;
   const Releases = globalThis.RepoLensReleases;
 
   const $ = (id) => document.getElementById(id);
@@ -122,13 +122,13 @@
     if (!chrome.runtime.getManifest().update_url) {
       const text = $('update-text');
       text.textContent =
-        'Download the new zip, unzip it over your RepoLens folder, then press the reload icon on RepoLens in chrome://extensions. Your keys and settings are kept.';
-      if (STORE === 'chrome') {
+        `Download the new zip, unzip it over your RepoLens folder, then press the reload icon on RepoLens in ${STORE === 'edge' ? 'edge' : 'chrome'}://extensions. Your keys and settings are kept.`;
+      if (STORE === 'chrome' || STORE === 'edge') {
         const store = document.createElement('a');
-        store.href = CHROME_STORE_URL;
+        store.href = STORE === 'edge' ? EDGE_STORE_URL : CHROME_STORE_URL;
         store.target = '_blank';
         store.rel = 'noopener';
-        store.textContent = 'Chrome Web Store';
+        store.textContent = STORE === 'edge' ? 'Microsoft Edge Add-ons' : 'Chrome Web Store';
         text.append(' Or install it from the ', store,
           ' to get updates automatically (it is a separate install, so add your keys again there).');
       }

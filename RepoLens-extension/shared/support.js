@@ -3,7 +3,7 @@
  * Never include API keys, tokens, repository names, questions, or answers here.
  */
 (function (root) {
-  const { SITE_URL, REPO_URL, AMO_URL, STORAGE, PROVIDERS, DEFAULT_PROVIDER, STORE, RATE } = root.REPOLENS;
+  const { SITE_URL, REPO_URL, AMO_URL, EDGE_STORE_URL, STORAGE, PROVIDERS, DEFAULT_PROVIDER, STORE, RATE } = root.REPOLENS;
 
   function browser() {
     const ua = navigator.userAgent;
@@ -78,10 +78,8 @@
   function reviewUrl() {
     if (STORE === 'firefox') return AMO_URL ? `${AMO_URL.replace(/\/?$/, '/')}reviews/` : REPO_URL;
     if (!chrome.runtime.getManifest().update_url) return REPO_URL;
-    const id = chrome.runtime.id;
-    return STORE === 'edge'
-      ? `https://microsoftedge.microsoft.com/addons/detail/${id}`
-      : `https://chromewebstore.google.com/detail/${id}/reviews`;
+    if (STORE === 'edge') return EDGE_STORE_URL;
+    return `https://chromewebstore.google.com/detail/${chrome.runtime.id}/reviews`;
   }
 
   root.RepoLensSupport = { feedbackUrl, uninstallUrl, shouldAskForRating, reviewUrl };
