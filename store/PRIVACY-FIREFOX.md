@@ -8,6 +8,7 @@ WHAT REPOLENS ACCESSES
 - The URL path of github.com pages you visit (for example owner/repo/pull/12): used to detect whether you are on a repository, pull request, file, or commit page and to suggest relevant questions. It stays in your browser.
 - Visible content of the current github.com page (pull request title and description, file text, README, commit message): read only when you ask a question, and sent to your selected AI provider with that question.
 - Repository data from the GitHub API (README, diffs, file contents, review comments, CODEOWNERS): fetched from api.github.com to give the AI accurate context, then sent to your selected AI provider with your question.
+- Token counts and estimated cost of each answer, and this month's totals: stored in your browser only.
 - Questions you type: sent to your selected AI provider to answer them.
 - Code you select on a GitHub page: sent to your selected AI provider with your question, only when you choose "Ask RepoLens" or press the shortcut.
 - Your AI provider API key(s), optional GitHub token, and optional GitHub Enterprise host and token: stored in your browser. Each key is sent only to the service that issued it.
@@ -28,6 +29,7 @@ RepoLens sends data only to these services, and only to do what you asked:
   - OpenAI (api.openai.com): https://openai.com/policies/privacy-policy
   - Google Gemini API (generativelanguage.googleapis.com): https://ai.google.dev/gemini-api/terms and https://policies.google.com/privacy. Google may use data sent with free-tier Gemini API keys to improve its products.
   - xAI (api.x.ai), only if you add a Grok key and allow RepoLens to reach it: https://x.ai/legal/privacy-policy
+  - Local (Ollama), only if you pick it: your question and page context go to the Ollama server at the address you enter, normally http://localhost:11434 on your own computer. Nothing is sent to the internet.
 - Your GitHub Enterprise Server (only if you add one in Settings): RepoLens asks Firefox for access to that one site, shows the RepoLens lens there, reads its pages when you ask a question, and calls its API (https://<your host>/api/v3) with the token you provide. That data goes to your selected AI provider with your question, like github.com content. Removing the host in Settings gives the access back.
 - GitHub (api.github.com) receives read-only API requests for the repository you are viewing, authenticated with your GitHub token if you provided one: https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 

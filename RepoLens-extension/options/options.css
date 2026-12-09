@@ -355,7 +355,7 @@ input.is-locked { cursor: pointer; color: var(--muted); }
 /* Provider picker */
 .provider-picker {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
 }
 
@@ -653,3 +653,9 @@ input.is-locked { cursor: pointer; color: var(--muted); }
 kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--field); color: var(--fg); font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 .ai-grant { margin-top: 10px; }
+
+.usage-total { margin: 0; font-size: 15px; font-weight: 650; color: var(--fg); }
+.usage-list { margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12.5px; }
+.usage-list li + li { margin-top: 2px; }
+.usage-list strong { color: var(--fg); font-weight: 600; }
+#local-hint code, #local-help code { font-size: 11.5px; word-break: break-word; }

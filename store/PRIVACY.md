@@ -11,6 +11,7 @@ RepoLens is a browser extension for Chrome, Edge, and Firefox that answers quest
 | The URL path of github.com pages you visit (e.g. `owner/repo/pull/12`) | To detect whether you are on a repo, pull request, file, or commit page and show the right suggested questions | Stays in your browser |
 | Visible content of the current github.com page (PR title/description, file text, README, commit message) | Read **only when you ask a question**, to give the AI context | Sent to your selected AI provider with your question |
 | Repository data from the GitHub API (README, diffs, file contents, comments, CODEOWNERS) | To give the AI accurate context for your question | Fetched from `api.github.com`, then sent to your selected AI provider with your question |
+| Token counts and estimated cost of each answer, and this month's totals | To show what your keys are spending | Stored in your browser only |
 | Questions you type | To answer them | Sent to your selected AI provider |
 | Code you select on a GitHub page (only when you choose "Ask RepoLens" or press the shortcut) | So you can ask about those exact lines | Sent to your selected AI provider with your question |
 | Your AI provider API key(s), optional GitHub token, and optional GitHub Enterprise host and token | To call those services on your behalf | Stored in your browser; each key is sent only to the service that issued it |
@@ -31,6 +32,7 @@ RepoLens sends data only to these services, and only to do what you asked:
   - OpenAI (`api.openai.com`): <https://openai.com/policies/privacy-policy>
   - Google Gemini API (`generativelanguage.googleapis.com`): <https://ai.google.dev/gemini-api/terms> and <https://policies.google.com/privacy>. Note that Google may use data sent with free-tier Gemini API keys to improve its products; see Google's terms.
   - xAI (`api.x.ai`), only if you add a Grok key and allow RepoLens to reach it: <https://x.ai/legal/privacy-policy>
+  - Local (Ollama), only if you pick it: your question and page context go to the Ollama server at the address you enter, normally `http://localhost:11434` on your own computer. Nothing is sent to the internet.
 - **Your GitHub Enterprise Server** (only if you add one in Settings): RepoLens asks your browser for access to that one site, shows the RepoLens lens there, reads its pages when you ask a question, and calls its API (`https://<your host>/api/v3`) with the token you provide. Nothing else changes: that data goes to your selected AI provider with your question, like github.com content. Removing the host in Settings gives the access back.
 - **GitHub** (`api.github.com`): receives read-only API requests for the repository you are viewing, authenticated with your GitHub token if you provided one. See <https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement>.
 

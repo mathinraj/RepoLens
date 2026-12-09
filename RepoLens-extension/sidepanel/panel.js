@@ -636,6 +636,21 @@
     emptyStateEl.classList.toggle('is-hidden', hasTurns);
   }
 
+  const tokenCount = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n || 0));
+
+  /** "≈ $0.004", "local · free", or token counts when the model has no listed price. */
+  function costText(meta) {
+    if (!meta || meta.cached) return null;
+    if (meta.local) return 'local · free';
+    if (typeof meta.cost === 'number') {
+      const usd = meta.cost;
+      if (usd > 0 && usd < 0.001) return '≈ < $0.001';
+      return `≈ $${usd < 1 ? usd.toFixed(3) : usd.toFixed(2)}`;
+    }
+    if (meta.usage) return `${tokenCount(meta.usage.input)} in · ${tokenCount(meta.usage.output)} out tokens`;
+    return null;
+  }
+
   function metaLine(meta, mode) {
     const modeLabel = meta?.mode || mode;
     return [
@@ -643,7 +658,14 @@
       modeLabel === MODES.DEEP ? 'deep' : 'instant',
       meta?.cached ? 'cached' : null,
       meta?.hasGithubContext === false ? 'page-scrape only' : null,
+      costText(meta),
     ].filter(Boolean).join(' · ');
+  }
+
+  function metaTitle(meta) {
+    if (!meta?.usage) return '';
+    const est = typeof meta.cost === 'number' && !meta.local ? ' The cost is an estimate from list prices; your provider\u2019s bill is the real number.' : '';
+    return `${meta.usage.input.toLocaleString()} input and ${meta.usage.output.toLocaleString()} output tokens.${est}`;
   }
 
   /**
@@ -728,6 +750,7 @@
         const meta = document.createElement('div');
         meta.className = 'answer-meta';
         meta.textContent = metaLine(turn.meta, turn.mode);
+        meta.title = metaTitle(turn.meta);
         answer.appendChild(meta);
       }
     }
@@ -854,6 +877,7 @@
         const meta = document.createElement('div');
         meta.className = 'answer-meta';
         meta.textContent = line;
+        meta.title = metaTitle(current.meta);
         answer.appendChild(meta);
       }
     }

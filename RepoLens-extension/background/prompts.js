@@ -136,7 +136,7 @@ OUTPUT RULES (strict):
     }
   }
 
-  function formatContextBlock(context, pageScrape, mode) {
+  function formatContextBlock(context, pageScrape, mode, maxChars) {
     const parts = [];
     const isDeep = mode === 'deep';
 
@@ -222,7 +222,7 @@ OUTPUT RULES (strict):
       codeBlock(parts, JSON.stringify(pageScrape, null, 2), 'json');
     }
 
-    const cap = isDeep ? DEEP_CONTEXT_CAP : INSTANT_CONTEXT_CAP;
+    const cap = maxChars || (isDeep ? DEEP_CONTEXT_CAP : INSTANT_CONTEXT_CAP);
     let text = parts.join('\n');
     if (text.length > cap) {
       text = `${text.slice(0, cap)}\n\n…[context truncated for ${isDeep ? 'Deep' : 'Instant'} mode]`;
@@ -249,9 +249,10 @@ OUTPUT RULES (strict):
     return out;
   }
 
-  function buildMessages({ pageType, question, mode = 'instant', githubContext, pageScrape, page, history, selection, language }) {
+  /** maxContextChars: a smaller context budget, for models with a short context window. */
+  function buildMessages({ pageType, question, mode = 'instant', githubContext, pageScrape, page, history, selection, language, maxContextChars }) {
     const system = pickSystemPrompt(pageType, mode, language);
-    const contextBlock = formatContextBlock(githubContext, pageScrape, mode);
+    const contextBlock = formatContextBlock(githubContext, pageScrape, mode, maxContextChars);
 
     const pageLine = page
       ? `Page: type=${page.type || pageType}` +

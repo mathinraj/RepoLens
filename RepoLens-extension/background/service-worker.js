@@ -12,7 +12,8 @@ if (typeof importScripts === 'function') {
     '../shared/releases.js',
     'github.js',
     'prompts.js',
-    'providers.js'
+    'providers.js',
+    '../shared/pricing.js'
   );
 }
 
@@ -20,6 +21,7 @@ const { MSG, MODES, STORAGE, PROVIDERS, DEFAULT_PROVIDER } = self.REPOLENS;
 const GitHub = self.RepoLensGitHub;
 const { buildMessages, sanitizeAnswer, isUnsettledNarration } = self.RepoLensPrompts;
 const Providers = self.RepoLensProviders;
+const Pricing = self.RepoLensPricing;
 
 self.addEventListener('unhandledrejection', (e) => {
   console.error('[RepoLens SW] Unhandled rejection:', e.reason);
@@ -624,6 +626,7 @@ chrome.runtime.onConnect.addListener((port) => {
 function maxTokensFor(providerId, mode) {
   const deep = mode === MODES.DEEP;
   if (providerId === 'anthropic') return deep ? 8192 : 2048;
+  if (PROVIDERS[providerId]?.local) return deep ? 4096 : 2048;
   return deep ? 16384 : 8192;
 }
 
@@ -718,17 +721,25 @@ async function handleAskMessage(message, safeSend, signal) {
     }
   }
 
-  const { system, messages } = buildMessages({
-    pageType: page.type || 'unknown',
-    question,
-    mode,
-    githubContext,
-    pageScrape,
-    page,
-    history: message.history,
-    selection,
-    language,
-  });
+  // Local models get a smaller context than cloud ones (see Providers' num_ctx).
+  const LOCAL_CONTEXT_CHARS = 40_000;
+  const built = {};
+  const messagesFor = (provider) => {
+    const local = Boolean(provider.local);
+    built[local] ||= buildMessages({
+      pageType: page.type || 'unknown',
+      question,
+      mode,
+      githubContext,
+      pageScrape,
+      page,
+      history: message.history,
+      selection,
+      language,
+      maxContextChars: local ? LOCAL_CONTEXT_CHARS : undefined,
+    });
+    return built[local];
+  };
 
   // Port messages reset the service worker's 30s idle timer during long streams.
   let lastBeat = 0;
@@ -760,6 +771,7 @@ async function handleAskMessage(message, safeSend, signal) {
       if (!timer) timer = setTimeout(flush, Math.max(0, PARTIAL_MS - (Date.now() - lastSent)));
     };
     let result;
+    const { system, messages } = messagesFor(provider);
     try {
       result = await Providers.streamCompletion(
         provider.id,
@@ -776,7 +788,19 @@ async function handleAskMessage(message, safeSend, signal) {
       );
     }
     const answer = sanitizeAnswer(result.fullText);
-    const meta = { model: result.model, provider: provider.id, mode, hasGithubContext: Boolean(githubContext), contextError, cached: false };
+    const cost = provider.local ? 0 : Pricing.estimate(provider.id, result.model, result.usage);
+    const meta = {
+      model: result.model,
+      provider: provider.id,
+      mode,
+      hasGithubContext: Boolean(githubContext),
+      contextError,
+      cached: false,
+      usage: result.usage,
+      cost,
+      local: Boolean(provider.local),
+    };
+    recordUsage(provider, result.usage, cost);
     const cacheKey = cacheKeyFor({ provider, model });
     if (cacheKey) {
       if (answerCache.size > 200) answerCache.clear();
@@ -808,6 +832,36 @@ async function handleAskMessage(message, safeSend, signal) {
       chrome.storage.local.set({ [STORAGE.ANSWER_COUNT]: (s[STORAGE.ANSWER_COUNT] || 0) + 1 });
     });
   }
+}
+
+// ─── Monthly usage estimate ─────────────────────────────────────────────────
+
+const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+let usageWrite = Promise.resolve();
+
+/** Adds one answer to this month's totals. cost: USD, or null when the model has no listed price. */
+function recordUsage(provider, usage, cost) {
+  usageWrite = usageWrite.then(async () => {
+    const { [STORAGE.USAGE]: prev } = await chrome.storage.local.get(STORAGE.USAGE);
+    const month = monthKey();
+    const u = prev && prev.month === month ? prev : { month, answers: 0, usd: 0, priced: 0, providers: {} };
+    const priced = typeof cost === 'number' && !provider.local;
+    const p = u.providers[provider.id] || { answers: 0, usd: 0, priced: 0, input: 0, output: 0 };
+    p.answers += 1;
+    p.input += usage?.input || 0;
+    p.output += usage?.output || 0;
+    if (priced) {
+      p.usd += cost;
+      p.priced += 1;
+    }
+    u.providers[provider.id] = p;
+    u.answers += 1;
+    if (priced) {
+      u.usd += cost;
+      u.priced += 1;
+    }
+    await chrome.storage.local.set({ [STORAGE.USAGE]: u });
+  }).catch(() => {});
 }
 
 async function requestPageScrape(tabId) {

@@ -114,6 +114,8 @@ the right questions for each.
 - **🎯 Ask about the code you select** — highlight lines in a file or diff, then press **Ask RepoLens** (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>); the question goes in with the file and line numbers.
 - **📋 Copy or comment** — copy any answer as Markdown (or every AI's answer at once), or drop it into the pull request's comment box to review and post.
 - **🌍 Answers in your language** — pick an answer language in Settings; code and file names stay as they are.
+- **💸 Know what it costs** — each answer shows an estimated cost from your AI's token counts and list prices, and Settings adds up the month.
+- **🏠 Local models too** — run a model on your own computer with [Ollama](https://ollama.com): no key, no cost, nothing leaves your machine.
 - **🏢 GitHub Enterprise too** — add your company's GitHub Enterprise Server in Settings and RepoLens works there as well.
 - **🔐 Bring your own key, no servers** — talks directly to GitHub and your chosen AI provider (Claude, ChatGPT, Gemini, or Grok) from your browser. Keys never leave your machine except to those APIs.
 - **🪶 Stays out of the way** — a side panel that sits *beside* your code, not on top of it.

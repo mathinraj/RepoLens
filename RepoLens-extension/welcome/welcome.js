@@ -49,7 +49,7 @@
       hasKey,
       hasKey
         ? `Connected to ${provider.label}. You can switch providers any time in Settings.`
-        : 'Use Claude, ChatGPT (OpenAI), Gemini, or Grok. A free Gemini key works too.'
+        : 'Use Claude, ChatGPT (OpenAI), Gemini, or Grok, or a free local model with Ollama. A free Gemini key works too.'
     );
     $('btn-settings').textContent = hasKey ? 'Change' : 'Open Settings';
     $('btn-settings').classList.toggle('btn-primary', !hasKey);

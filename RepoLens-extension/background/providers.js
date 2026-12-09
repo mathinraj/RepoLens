@@ -87,15 +87,22 @@
       if (!res.ok) throw await apiError(res, this.label, this.detail);
 
       let fullText = '';
+      const usage = { input: 0, output: 0 };
       for await (const event of readSse(res)) {
         if (event.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
           fullText += event.delta.text;
           onChunk?.(event.delta.text);
+        } else if (event.type === 'message_start') {
+          const u = event.message?.usage || {};
+          usage.input = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+          usage.output = u.output_tokens || 0;
+        } else if (event.type === 'message_delta' && event.usage) {
+          usage.output = event.usage.output_tokens || usage.output;
         } else if (event.type === 'error') {
           throw httpError(event.error?.message || 'Anthropic stream error', 500);
         }
       }
-      return fullText;
+      return { fullText, usage: usage.input || usage.output ? usage : null };
     },
 
     async listModels(apiKey) {
@@ -150,21 +157,25 @@
             max_completion_tokens: maxTokens,
             messages: [{ role: 'system', content: system }, ...messages],
             stream: true,
+            // Token counts arrive in a final chunk with an empty choices list.
+            stream_options: { include_usage: true },
           }),
           signal,
         });
         if (!res.ok) throw await apiError(res, label, this.detail);
 
         let fullText = '';
+        let usage = null;
         for await (const event of readSse(res)) {
           if (event.error) throw httpError(event.error.message || `${label} stream error`, 500);
+          if (event.usage) usage = { input: event.usage.prompt_tokens || 0, output: event.usage.completion_tokens || 0 };
           const text = event.choices?.[0]?.delta?.content;
           if (text) {
             fullText += text;
             onChunk?.(text);
           }
         }
-        return fullText;
+        return { fullText, usage };
       },
 
       async listModels(apiKey) {
@@ -218,9 +229,13 @@
 
       let fullText = '';
       let blockReason = '';
+      let usage = null;
       for await (const event of readSse(res)) {
         if (event.error) throw httpError(event.error.message || 'Gemini stream error', 500);
         if (event.promptFeedback?.blockReason) blockReason = event.promptFeedback.blockReason;
+        const u = event.usageMetadata;
+        // Thinking tokens are billed as output.
+        if (u) usage = { input: u.promptTokenCount || 0, output: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) };
         const parts = event.candidates?.[0]?.content?.parts || [];
         for (const part of parts) {
           if (part.text && !part.thought) {
@@ -232,7 +247,7 @@
       if (!fullText && blockReason) {
         throw httpError(`Gemini blocked this request (${blockReason}).`, 400);
       }
-      return fullText;
+      return { fullText, usage };
     },
 
     async listModels(apiKey) {
@@ -252,7 +267,128 @@
     },
   };
 
-  const ADAPTERS = { anthropic, openai, gemini, xai };
+  // ─── Local models (Ollama) ──────────────────────────────────────────────────
+  // Ollama's own API, not its OpenAI-compatible one, so RepoLens can raise the
+  // context window (num_ctx); the default is too small for page context.
+
+  const OLLAMA_CONTEXT_TOKENS = 16384;
+  const OLLAMA_ORIGINS_FIX = 'OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*';
+
+  /** "localhost:11434/" → "http://localhost:11434" (the address stored in the key slot). */
+  function ollamaBase(address) {
+    let v = String(address || '').trim() || PROVIDERS.ollama.apiBase;
+    if (!/^https?:\/\//i.test(v)) v = `http://${v}`;
+    return v.replace(/\/+$/, '');
+  }
+
+  /** Host permission a provider needs at runtime, or null when the manifest already grants it. */
+  function originFor(providerId, key) {
+    const p = PROVIDERS[providerId];
+    if (p?.optionalOrigin) return p.optionalOrigin;
+    if (p?.local) {
+      try {
+        const u = new URL(ollamaBase(key));
+        return `${u.protocol}//${u.hostname}/*`;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  async function ollamaFetch(address, path, init) {
+    const base = ollamaBase(address);
+    let res;
+    try {
+      res = await fetch(`${base}${path}`, init);
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      const origin = originFor('ollama', address);
+      const granted = origin && root.chrome?.permissions?.contains
+        ? await root.chrome.permissions.contains({ origins: [origin] }).catch(() => true)
+        : true;
+      if (!granted) throw httpError(`RepoLens can't reach ${new URL(base).host}. Open Settings, select Local (Ollama), and allow access.`, 403);
+      throw httpError(`Couldn't reach Ollama at ${base}. Make sure Ollama is running (open the Ollama app, or run "ollama serve").`, 503);
+    }
+    if (res.status === 403) {
+      throw httpError(`Ollama blocked RepoLens. Quit Ollama, set ${OLLAMA_ORIGINS_FIX}, and start it again. Settings shows the exact steps.`, 403);
+    }
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      let detail = body.slice(0, 300);
+      try { detail = JSON.parse(body).error || detail; } catch { /* plain text */ }
+      if (res.status === 404) throw httpError(`That model isn't installed in Ollama. Pick another model, or run "ollama pull" for it. ${detail}`, 404);
+      throw httpError(`Ollama ${res.status}: ${detail || res.statusText}`, res.status);
+    }
+    return res;
+  }
+
+  /** Yield parsed JSON objects from a newline-delimited JSON body. */
+  async function* readNdjson(res) {
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          yield JSON.parse(line);
+        } catch {
+          // ignore partial lines
+        }
+      }
+    }
+    if (buffer.trim()) {
+      try { yield JSON.parse(buffer); } catch { /* ignore */ }
+    }
+  }
+
+  const OLLAMA_NON_CHAT = /embed|bge-|minilm|nomic/i;
+
+  const ollama = {
+    label: 'Ollama',
+    async stream({ apiKey, system, messages, maxTokens, model }, { onChunk, signal }) {
+      const res = await ollamaFetch(apiKey, '/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: system }, ...messages],
+          stream: true,
+          options: { num_ctx: OLLAMA_CONTEXT_TOKENS, num_predict: maxTokens },
+        }),
+        signal,
+      });
+      let fullText = '';
+      let usage = null;
+      for await (const event of readNdjson(res)) {
+        if (event.error) throw httpError(`Ollama: ${event.error}`, 500);
+        const text = event.message?.content;
+        if (text) {
+          fullText += text;
+          onChunk?.(text);
+        }
+        if (event.done) usage = { input: event.prompt_eval_count || 0, output: event.eval_count || 0 };
+      }
+      return { fullText, usage };
+    },
+
+    async listModels(apiKey) {
+      const res = await ollamaFetch(apiKey, '/api/tags', {});
+      const data = await res.json();
+      return (data.models || [])
+        .map((m) => m.name || m.model)
+        .filter((name) => name && !OLLAMA_NON_CHAT.test(name))
+        .map((name) => ({ id: name, label: name }));
+    },
+  };
+
+  const ADAPTERS = { anthropic, openai, gemini, xai, ollama };
 
   function adapter(providerId) {
     const a = ADAPTERS[providerId];
@@ -261,16 +397,16 @@
   }
 
   /**
-   * @returns {Promise<{ fullText: string, model: string, provider: string }>}
+   * @returns {Promise<{ fullText: string, usage: { input: number, output: number } | null, model: string, provider: string }>}
    */
   async function streamCompletion(providerId, opts, handlers = {}) {
-    const fullText = await adapter(providerId).stream(opts, handlers);
-    return { fullText, model: opts.model, provider: providerId };
+    const { fullText, usage } = await adapter(providerId).stream(opts, handlers);
+    return { fullText, usage: usage || null, model: opts.model, provider: providerId };
   }
 
   function listModels(providerId, apiKey) {
     return adapter(providerId).listModels(apiKey);
   }
 
-  root.RepoLensProviders = { streamCompletion, listModels };
+  root.RepoLensProviders = { streamCompletion, listModels, originFor, ollamaBase, OLLAMA_ORIGINS_FIX };
 })(globalThis);

@@ -40,6 +40,7 @@
           <tr><td>The URL path of github.com pages you visit (e.g. <code>owner/repo/pull/12</code>)</td><td>To detect whether you are on a repo, pull request, file, or commit page and show the right suggested questions</td><td>Stays in your browser</td></tr>
           <tr><td>Visible content of the current github.com page (PR title/description, file text, README, commit message)</td><td>Read <strong>only when you ask a question</strong>, to give the AI context</td><td>Sent to your selected AI provider with your question</td></tr>
           <tr><td>Repository data from the GitHub API (README, diffs, file contents, comments, CODEOWNERS)</td><td>To give the AI accurate context for your question</td><td>Fetched from <code>api.github.com</code>, then sent to your selected AI provider with your question</td></tr>
+          <tr><td>Token counts and estimated cost of each answer, and this month's totals</td><td>To show what your keys are spending</td><td>Stored in your browser only</td></tr>
           <tr><td>Questions you type</td><td>To answer them</td><td>Sent to your selected AI provider</td></tr>
           <tr><td>Code you select on a GitHub page (only when you choose "Ask RepoLens" or press the shortcut)</td><td>So you can ask about those exact lines</td><td>Sent to your selected AI provider with your question</td></tr>
           <tr><td>Your AI provider API key(s), optional GitHub token, and optional GitHub Enterprise host and token</td><td>To call those services on your behalf</td><td>Stored in your browser; each key is sent only to the service that issued it</td></tr>
@@ -62,6 +63,7 @@
           <li>OpenAI (<code>api.openai.com</code>): <a href="https://openai.com/policies/privacy-policy">openai.com/policies/privacy-policy</a></li>
           <li>Google Gemini API (<code>generativelanguage.googleapis.com</code>): <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> and <a href="https://policies.google.com/privacy">Google privacy policy</a>. Google may use data sent with free-tier Gemini API keys to improve its products; see Google's terms.</li>
           <li>xAI (<code>api.x.ai</code>), only if you add a Grok key and allow RepoLens to reach it: <a href="https://x.ai/legal/privacy-policy">x.ai/legal/privacy-policy</a></li>
+          <li><strong>Local (Ollama)</strong>, only if you pick it: your question and the page context go to the Ollama server at the address you enter, normally <code>http://localhost:11434</code> on your own computer. Nothing is sent to the internet. RepoLens asks your browser for access to that address.</li>
         </ul>
       </li>
       <li><strong>Your GitHub Enterprise Server</strong> (only if you add one in Settings): RepoLens asks your browser for access to that one site, shows the RepoLens lens there, reads its pages when you ask a question, and calls its API (<code>https://&lt;your host&gt;/api/v3</code>) with the token you provide. That data goes to your selected AI provider with your question, like github.com content. Removing the host in Settings gives the access back.</li>

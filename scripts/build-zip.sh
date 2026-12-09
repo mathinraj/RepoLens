@@ -25,8 +25,10 @@ for t in "$SRC"/shared/*.test.js; do
   node "$t" > /dev/null
 done
 
-if grep -rIl --exclude='*.min.js' --exclude='*.test.js' -E 'localhost|127\.0\.0\.1' "$SRC" > /dev/null; then
+# Ollama's default address (port 11434) is the one allowed local URL.
+if grep -rIn --exclude='*.min.js' --exclude='*.test.js' -E 'localhost|127\.0\.0\.1' "$SRC" | grep -v '11434' > /dev/null; then
   echo "error: localhost reference found in extension source" >&2
+  grep -rIn --exclude='*.min.js' --exclude='*.test.js' -E 'localhost|127\.0\.0\.1' "$SRC" | grep -v '11434' >&2
   exit 1
 fi
 

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "RepoLens – AI Answers for GitHub Repos & PRs",
   "short_name": "RepoLens",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Ask AI about any GitHub repo, PR, file, or commit in a side panel. Bring your own Claude, ChatGPT, Gemini, or Grok key.",
   "homepage_url": "https://repolensio.vercel.app",
   "minimum_chrome_version": "116",
@@ -19,7 +19,8 @@
     "https://generativelanguage.googleapis.com/*"
   ],
   "optional_host_permissions": [
-    "https://*/*"
+    "https://*/*",
+    "http://*/*"
   ],
   "background": {
     "service_worker": "background/service-worker.js"

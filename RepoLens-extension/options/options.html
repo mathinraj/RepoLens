@@ -55,17 +55,33 @@
             <label for="api-key" id="api-key-label" class="label">API key</label>
             <div class="secret-row">
               <input type="password" id="api-key" autocomplete="off" spellcheck="false" />
-              <button type="button" class="reveal-btn" data-target="api-key">Show</button>
+              <button type="button" class="reveal-btn" id="api-key-reveal" data-target="api-key">Show</button>
             </div>
             <div class="check" data-key="ai">
               <span class="dot is-pending"></span>
               <span class="check-value">Checking…</span>
             </div>
             <button type="button" id="ai-grant" class="ghe-btn ai-grant is-hidden"></button>
-            <p class="hint">
+            <p class="hint" id="cloud-hint">
               Get one at <a id="api-key-link" href="#" target="_blank" rel="noopener"></a>.
               Usage is billed to your account with that provider.
             </p>
+            <div class="is-hidden" id="local-hint">
+              <p class="hint">
+                Runs on this computer with <a href="https://ollama.com/download" target="_blank" rel="noopener">Ollama</a>: no key, no cost, and questions never leave your machine.
+                Install it, then download a model, for example <code>ollama pull llama3.2</code>.
+                Small models answer more simply and see less of a big repo.
+              </p>
+              <details class="gh-how" id="local-help">
+                <summary>If Ollama blocks RepoLens</summary>
+                <p class="hint">Ollama only answers apps it trusts. Allow browser extensions once, then quit and reopen Ollama:</p>
+                <ol>
+                  <li><strong>macOS:</strong> <code>launchctl setenv OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"</code></li>
+                  <li><strong>Windows:</strong> <code>setx OLLAMA_ORIGINS "chrome-extension://*,moz-extension://*"</code></li>
+                  <li><strong>Linux:</strong> run <code>sudo systemctl edit ollama</code>, add <code>Environment="OLLAMA_ORIGINS=chrome-extension://*,moz-extension://*"</code> under <code>[Service]</code>, then <code>sudo systemctl restart ollama</code></li>
+                </ol>
+              </details>
+            </div>
             <div class="callout lock-nudge is-hidden" id="lock-nudge" role="status">
               <span class="callout-icon" aria-hidden="true">
                 <svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5C2 7.67 2.67 7 3.5 7H4Zm1.5 0h5V5a2.5 2.5 0 0 0-5 0v2Z"/></svg>
@@ -172,6 +188,13 @@
             <select id="answer-language"></select>
             <p class="hint">Code, file names and commands stay as they are. The ask-about-selection shortcut is <kbd id="selection-shortcut">Alt+Shift+A</kbd>; change it in your browser's extension shortcuts.</p>
           </div>
+          <div class="row" data-tour="usage">
+            <span class="label">Usage this month</span>
+            <p class="usage-total" id="usage-total">No answers yet this month.</p>
+            <ul class="usage-list" id="usage-list"></ul>
+            <p class="hint" id="usage-note"></p>
+            <button type="button" id="usage-reset" class="link-btn is-hidden">Reset this month's total</button>
+          </div>
         </div>
       </section>
 
@@ -260,6 +283,7 @@
     <script src="tour.js"></script>
     <script src="../background/github.js"></script>
     <script src="../background/providers.js"></script>
+    <script src="../shared/pricing.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

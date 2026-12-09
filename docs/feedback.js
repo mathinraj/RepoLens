@@ -15,7 +15,7 @@
   };
   const PRODUCT = 'RepoLens';
 
-  const PROVIDERS = { anthropic: 'Anthropic Claude', openai: 'OpenAI', gemini: 'Google Gemini', xai: 'xAI Grok' };
+  const PROVIDERS = { anthropic: 'Anthropic Claude', openai: 'OpenAI', gemini: 'Google Gemini', xai: 'xAI Grok', ollama: 'Local (Ollama)' };
   const BROWSERS = { chrome: 'Chrome', edge: 'Edge', firefox: 'Firefox' };
 
   const form = document.getElementById('feedback-form');

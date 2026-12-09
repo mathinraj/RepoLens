@@ -85,6 +85,20 @@ const REPOLENS = {
       /** Optional host permission, requested in Settings; without it the browser blocks the API. */
       optionalOrigin: 'https://api.x.ai/*',
     },
+    ollama: {
+      id: 'ollama',
+      label: 'Local (Ollama)',
+      short: 'Local',
+      apiBase: 'http://localhost:11434',
+      defaultModel: 'llama3.2',
+      keyPlaceholder: 'http://localhost:11434',
+      keyUrl: 'https://ollama.com/download',
+      keyHost: 'ollama.com',
+      /** For a local provider the "key" slot holds the server address. */
+      keyStorage: 'repolensOllamaUrl',
+      modelStorage: 'repolensModelOllama',
+      local: true,
+    },
   },
   DEFAULT_PROVIDER: 'anthropic',
 
@@ -119,6 +133,8 @@ const REPOLENS = {
     SETTINGS_TOUR_DONE: 'repolensSettingsTourDone',
     /** 'auto' (browser language) or a code from ANSWER_LANGUAGES */
     ANSWER_LANGUAGE: 'repolensAnswerLanguage',
+    /** { month: 'YYYY-MM', answers, usd, priced, providers: { id: { answers, usd, input, output } } } */
+    USAGE: 'repolensUsage',
   },
 
   /** Languages offered for answers: [code, name in that language]. */
