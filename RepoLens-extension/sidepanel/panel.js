@@ -822,13 +822,18 @@
         const retry = document.createElement('button');
         retry.type = 'button';
         retry.className = 'retry-btn';
-        retry.textContent = `Retry with ${shortName(current.providerId)}`;
-        retry.addEventListener('click', () => askQuestion(turn.question, {
-          fromChip: true,
-          forceMode: turn.mode,
-          targets: [{ providerId: current.providerId, model: modelOf(current.providerId) }],
-          selection: turn.selection || null,
-        }));
+        if (current.needsSetup) {
+          retry.textContent = 'Open Settings';
+          retry.addEventListener('click', openPreferences);
+        } else {
+          retry.textContent = `Retry with ${shortName(current.providerId)}`;
+          retry.addEventListener('click', () => askQuestion(turn.question, {
+            fromChip: true,
+            forceMode: turn.mode,
+            targets: [{ providerId: current.providerId, model: modelOf(current.providerId) }],
+            selection: turn.selection || null,
+          }));
+        }
         actions.appendChild(retry);
         if (help) actions.appendChild(changeModelButton());
         answer.appendChild(actions);
@@ -1230,7 +1235,7 @@
         const r = resultFor(msg.providerId);
         if (!compare) finalize('error', extra);
         else if (r) {
-          Object.assign(r, { status: 'error', error: msg.error || 'Ask failed', errorStatus: msg.status });
+          Object.assign(r, { status: 'error', error: msg.error || 'Ask failed', errorStatus: msg.status, needsSetup: Boolean(msg.needsSetup) });
           landResult(r);
         } else {
           finalize('error', extra);

@@ -630,7 +630,8 @@ function maxTokensFor(providerId, mode) {
 /**
  * Providers to answer with. `message.targets` ([{ providerId, model? }]) comes
  * from the panel's AI picker; without it, the provider chosen in Settings.
- * Only providers with a saved key are used.
+ * Requested providers that can't answer come back in `unusable` with the reason,
+ * so each one gets its own error instead of silently dropping out.
  */
 function resolveTargets(message) {
   const requested = Array.isArray(message.targets) && message.targets.length
@@ -638,16 +639,25 @@ function resolveTargets(message) {
     : [{ providerId: activeProvider().provider.id }];
   const seen = new Set();
   const targets = [];
+  const unusable = [];
   for (const t of requested) {
-    const provider = PROVIDERS[t?.providerId];
-    if (!provider || seen.has(provider.id)) continue;
-    seen.add(provider.id);
+    const id = String(t?.providerId || '');
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const provider = PROVIDERS[id];
+    if (!provider) {
+      unusable.push({ providerId: id, error: `RepoLens can't use "${id}" yet. Reload RepoLens (or update it) and try again.` });
+      continue;
+    }
     const apiKey = stored[provider.keyStorage] || '';
-    if (!apiKey) continue;
+    if (!apiKey) {
+      unusable.push({ providerId: id, error: `Add your ${provider.label} API key in RepoLens Settings (gear icon) to ask ${provider.short}.`, needsSetup: true });
+      continue;
+    }
     const model = (typeof t.model === 'string' && t.model.trim()) || stored[provider.modelStorage] || provider.defaultModel;
     targets.push({ provider, apiKey, model });
   }
-  return targets;
+  return { targets, unusable };
 }
 
 async function handleAskMessage(message, safeSend, signal) {
@@ -658,17 +668,11 @@ async function handleAskMessage(message, safeSend, signal) {
     safeSend({ type: MSG.ASK_ERROR, error: 'Question is empty.', retryable: false });
     return;
   }
-  const targets = resolveTargets(message);
-  if (!targets.length) {
-    const { provider } = activeProvider();
-    safeSend({
-      type: MSG.ASK_ERROR,
-      error: `Add your ${provider.label} API key in RepoLens Settings (gear icon) to start asking.`,
-      retryable: false,
-      needsSetup: true,
-    });
-    return;
+  const { targets, unusable } = resolveTargets(message);
+  for (const u of unusable) {
+    safeSend({ type: MSG.ASK_ERROR, providerId: u.providerId, error: u.error, retryable: false, needsSetup: Boolean(u.needsSetup) });
   }
+  if (!targets.length) return;
 
   const mode = message.mode === MODES.DEEP ? MODES.DEEP : MODES.INSTANT;
   const page = message.page || (typeof message.tabId === 'number' ? pageInfoByTab.get(message.tabId) : null) || {};
