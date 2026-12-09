@@ -191,7 +191,6 @@
 
   async function checkGitHub() {
     const token = tokenInput.value.trim();
-    document.getElementById('gh-how').open = !token;
     if (!token) {
       setCheck('github', 'warn', 'No token yet. Public repos work fine; add one for private repos.');
       return;
@@ -360,6 +359,7 @@
     await chrome.storage.local.set(values);
     toast('Saved');
     renderPicker();
+    renderLockNudge();
     if (changed.includes(STORAGE.PROVIDER) || changed.includes(provider().keyStorage)) checkAi();
     if (changed.includes(STORAGE.GITHUB_TOKEN)) checkGitHub();
     if (changed.includes(STORAGE.GHE_TOKEN)) checkGhe();
@@ -426,7 +426,56 @@
     lockBarBtn.textContent = locked ? 'Unlock' : 'Lock now';
     lockToggle.checked = Boolean(lockCredential);
     lockReset.classList.toggle('is-hidden', !lockCredential);
+    renderLockNudge();
   }
+
+  // Suggest the lock once a key is saved, if this device supports it.
+  const nudge = document.getElementById('lock-nudge');
+  const nudgeText = document.getElementById('lock-nudge-text');
+  const nudgeOn = document.getElementById('lock-nudge-on');
+  let nudgeDismissed = true;
+  let lockAvailable = false;
+
+  function hasSavedSecret() {
+    return Object.values(PROVIDERS).some((p) => saved[p.keyStorage])
+      || Boolean(saved[STORAGE.GITHUB_TOKEN]) || Boolean(saved[STORAGE.GHE_TOKEN]);
+  }
+
+  function renderLockNudge() {
+    nudge.classList.toggle('is-hidden', nudgeDismissed || !lockAvailable || Boolean(lockCredential) || !hasSavedSecret());
+  }
+
+  async function turnLockOn(onWaiting) {
+    if (!(await KeyLock.isAvailable())) {
+      const err = new Error('unavailable');
+      err.friendly = KeyLock.unavailableReason() || `${KeyLock.authName()} isn't available on this device. RepoLens needs a built-in fingerprint, face, or PIN sign-in (Touch ID or Windows Hello).`;
+      throw err;
+    }
+    if (onWaiting) onWaiting();
+    lockCredential = await KeyLock.enable();
+    unlocked = true;
+    touchActivity();
+  }
+
+  nudgeOn.addEventListener('click', async () => {
+    nudgeOn.disabled = true;
+    try {
+      await turnLockOn(() => { nudgeText.textContent = `Waiting for ${KeyLock.authName()}…`; });
+      showLockMsg(`Lock is on. Keys now need ${KeyLock.authName()} to view or change.`, true);
+      toast('Key lock is on');
+    } catch (err) {
+      nudgeText.textContent = err.friendly || KeyLock.friendlyError(err);
+    } finally {
+      nudgeOn.disabled = false;
+      applyLockUi();
+    }
+  });
+
+  document.getElementById('lock-nudge-later').addEventListener('click', () => {
+    nudgeDismissed = true;
+    renderLockNudge();
+    chrome.storage.local.set({ [STORAGE.LOCK_NUDGE_DISMISSED]: true });
+  });
 
   function relock() {
     clearTimeout(relockTimer);
@@ -499,14 +548,7 @@
     lockToggle.disabled = true;
     try {
       if (wantOn) {
-        if (!(await KeyLock.isAvailable())) {
-          showLockMsg(KeyLock.unavailableReason() || `${KeyLock.authName()} isn't available on this device. RepoLens needs a built-in fingerprint, face, or PIN sign-in (Touch ID or Windows Hello).`);
-          return;
-        }
-        showLockMsg(`Waiting for ${KeyLock.authName()}…`, true);
-        lockCredential = await KeyLock.enable();
-        unlocked = true;
-        touchActivity();
+        await turnLockOn(() => showLockMsg(`Waiting for ${KeyLock.authName()}…`, true));
         showLockMsg(`Lock is on. Keys now need ${KeyLock.authName()} to view or change.`, true);
       } else {
         if (!(await requireUnlock({ fresh: true }))) return;
@@ -517,7 +559,7 @@
         showLockMsg('Lock is off.', true);
       }
     } catch (err) {
-      showLockMsg(KeyLock.friendlyError(err));
+      showLockMsg(err.friendly || KeyLock.friendlyError(err));
     } finally {
       lockToggle.disabled = false;
       applyLockUi();
@@ -602,11 +644,36 @@
   chrome.storage.onChanged.addListener((_, area) => { if (area === 'local') refreshFeedbackLink(); });
   refreshFeedbackLink();
 
+  // ─── Guided tour ────────────────────────────────────────────────────────────
+  const auth = KeyLock.authName();
+  const TOUR_STEPS = [
+    { target: '[data-tour="provider"]', title: 'Pick your AI', text: 'Choose Claude, ChatGPT or Gemini. Keys for each are kept, and the selected card is the default for new questions.' },
+    { target: '[data-tour="key"]', title: 'Paste your API key', text: 'It is checked right away: a green dot means it works. The key stays in this browser and goes only to that provider.' },
+    { target: '[data-tour="model"]', title: 'Choose a model', text: 'The default is a good start. Once your key works, this lists the models it can use.' },
+    { target: '[data-tour="github"]', title: 'GitHub token (optional)', text: 'Public repos work without one. Add a read-only token for private repos and higher GitHub limits. Open "How to create a token" for the steps.' },
+    { target: '[data-tour="ghe"]', title: 'GitHub Enterprise (optional)', text: 'If your company runs its own GitHub server, connect it here and RepoLens works there too.' },
+    { target: '[data-tour="convo"]', title: 'Conversations', text: 'Keep one conversation per repo, or a separate one for each page.' },
+    { target: '[data-tour="lens"]', title: 'On-page lens', text: 'The lens button on GitHub pages. Hide it if you prefer the toolbar icon or the keyboard shortcut.' },
+    { target: '[data-tour="security"]', title: 'Protect your keys', text: `Turn on ${auth} so showing or changing a key needs your fingerprint or face. Changes on this page save automatically. Replay this tour from the top anytime.` },
+  ];
+
+  function startTour() {
+    globalThis.RepoLensTour.start(TOUR_STEPS, {
+      onEnd: () => chrome.storage.local.set({ [STORAGE.SETTINGS_TOUR_DONE]: true }),
+    });
+  }
+
+  document.getElementById('tour-btn').addEventListener('click', startTour);
+
   (async function init() {
     await loadPrefs();
     lockCredential = await KeyLock.credentialId();
+    const flags = await chrome.storage.local.get([STORAGE.LOCK_NUDGE_DISMISSED, STORAGE.SETTINGS_TOUR_DONE]);
+    nudgeDismissed = Boolean(flags[STORAGE.LOCK_NUDGE_DISMISSED]);
+    lockAvailable = await KeyLock.isAvailable();
     applyProvider();
     applyLockUi();
+    if (!flags[STORAGE.SETTINGS_TOUR_DONE]) startTour();
     await runChecks();
   })();
 })();

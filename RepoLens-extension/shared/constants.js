@@ -99,6 +99,10 @@ const REPOLENS = {
     HISTORY_SCOPE: 'repolensHistoryScope',
     /** { on: boolean, providers: [providerId, …] } for comparing answers in the panel */
     COMPARE: 'repolensCompare',
+    /** true once the user dismissed the "protect your keys" suggestion */
+    LOCK_NUDGE_DISMISSED: 'repolensLockNudgeDismissed',
+    /** true once the Settings tour was finished or skipped */
+    SETTINGS_TOUR_DONE: 'repolensSettingsTourDone',
   },
 
   /** When the popup asks for a store rating. */

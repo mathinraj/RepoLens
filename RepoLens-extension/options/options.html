@@ -22,6 +22,7 @@
           <h1>Settings</h1>
           <p class="sub">Changes save automatically.</p>
         </div>
+        <button type="button" id="tour-btn" class="tour-btn">Take the tour</button>
         <span id="version" class="version"></span>
       </header>
 
@@ -37,7 +38,7 @@
       <section class="section" aria-labelledby="ai-title">
         <h2 id="ai-title" class="section-title">AI provider</h2>
         <div class="card">
-          <div class="row">
+          <div class="row" data-tour="provider">
             <div class="provider-picker" id="provider-picker" role="radiogroup" aria-labelledby="ai-title"></div>
             <div class="callout" id="multi-callout">
               <span class="callout-icon" aria-hidden="true">
@@ -50,7 +51,7 @@
             </div>
           </div>
 
-          <div class="row">
+          <div class="row" data-tour="key">
             <label for="api-key" id="api-key-label" class="label">API key</label>
             <div class="secret-row">
               <input type="password" id="api-key" autocomplete="off" spellcheck="false" />
@@ -64,9 +65,22 @@
               Get one at <a id="api-key-link" href="#" target="_blank" rel="noopener"></a>.
               Usage is billed to your account with that provider.
             </p>
+            <div class="callout lock-nudge is-hidden" id="lock-nudge" role="status">
+              <span class="callout-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M4 7V5a4 4 0 1 1 8 0v2h.5c.83 0 1.5.67 1.5 1.5v5c0 .83-.67 1.5-1.5 1.5h-9A1.5 1.5 0 0 1 2 13.5v-5C2 7.67 2.67 7 3.5 7H4Zm1.5 0h5V5a2.5 2.5 0 0 0-5 0v2Z"/></svg>
+              </span>
+              <div>
+                <strong>Protect your keys with <span class="auth-name">Touch ID / Windows Hello</span></strong>
+                <span id="lock-nudge-text">Anyone using this browser could open Settings and copy your key. With the lock on, showing or changing a key needs your fingerprint or face. Asking questions never does.</span>
+                <div class="lock-nudge-actions">
+                  <button type="button" id="lock-nudge-on" class="ghe-btn">Turn on</button>
+                  <button type="button" id="lock-nudge-later" class="link-btn">Not now</button>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="row">
+          <div class="row" data-tour="model">
             <label for="model-select" class="label">Model</label>
             <select id="model-select"></select>
             <p class="hint" id="model-hint">Used for both Instant and Deep answers.</p>
@@ -82,7 +96,7 @@
       <section class="section" aria-labelledby="gh-title">
         <h2 id="gh-title" class="section-title">GitHub</h2>
         <div class="card">
-          <div class="row">
+          <div class="row" data-tour="github">
             <label for="github-token" class="label">Personal access token <span class="opt">Optional</span></label>
             <div class="secret-row">
               <input type="password" id="github-token" placeholder="github_pat_…" autocomplete="off" spellcheck="false" />
@@ -115,7 +129,7 @@
             </details>
           </div>
 
-          <div class="row">
+          <div class="row" data-tour="ghe">
             <span class="label">GitHub Enterprise <span class="opt">Optional</span></span>
             <p class="hint ghe-intro">Use RepoLens on your company's GitHub Enterprise Server too. RepoLens asks your browser for access to that one site.</p>
             <div class="ghe-fields">
@@ -149,7 +163,7 @@
       </section>
 
       <!-- Conversations -->
-      <section class="section" aria-labelledby="convo-title">
+      <section class="section" aria-labelledby="convo-title" data-tour="convo">
         <h2 id="convo-title" class="section-title">Conversations</h2>
         <div class="card">
           <div class="row row-toggle">
@@ -166,7 +180,7 @@
       </section>
 
       <!-- On-page lens -->
-      <section class="section" aria-labelledby="lens-title">
+      <section class="section" aria-labelledby="lens-title" data-tour="lens">
         <h2 id="lens-title" class="section-title">On-page lens</h2>
         <div class="card">
           <div class="row row-toggle">
@@ -188,7 +202,7 @@
       </section>
 
       <!-- Security -->
-      <section class="section" aria-labelledby="sec-title">
+      <section class="section" aria-labelledby="sec-title" data-tour="security">
         <h2 id="sec-title" class="section-title">Security</h2>
         <div class="card">
           <div class="row row-toggle">
@@ -230,6 +244,7 @@
     <script src="../shared/support.js"></script>
     <script src="../shared/lens.js"></script>
     <script src="key-lock.js"></script>
+    <script src="tour.js"></script>
     <script src="../background/github.js"></script>
     <script src="../background/providers.js"></script>
     <script src="options.js"></script>
