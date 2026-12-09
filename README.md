@@ -111,6 +111,9 @@ the right questions for each.
 - **💬 Chips or free-text** — tap a suggested question or ask your own.
 - **⚖️ Pick or compare AIs** — switch provider and model from the side panel, or, with two or more keys, send one question to several AIs and flip between their answers.
 - **🔁 Follow-ups just work** — ask "what about the tests?" after a summary; the last few turns of the conversation go along with each question.
+- **🎯 Ask about the code you select** — highlight lines in a file or diff, then press **Ask RepoLens** (or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>); the question goes in with the file and line numbers.
+- **📋 Copy or comment** — copy any answer as Markdown (or every AI's answer at once), or drop it into the pull request's comment box to review and post.
+- **🌍 Answers in your language** — pick an answer language in Settings; code and file names stay as they are.
 - **🏢 GitHub Enterprise too** — add your company's GitHub Enterprise Server in Settings and RepoLens works there as well.
 - **🔐 Bring your own key, no servers** — talks directly to GitHub and your chosen AI provider (Claude, ChatGPT, or Gemini) from your browser. Keys never leave your machine except to those APIs.
 - **🪶 Stays out of the way** — a side panel that sits *beside* your code, not on top of it.

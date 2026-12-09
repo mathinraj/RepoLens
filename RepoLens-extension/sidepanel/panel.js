@@ -5,7 +5,7 @@
  * (content/content.js) with the GitHub tab's id passed as ?tab=.
  */
 (function () {
-  const { MSG, PAGE_TYPES, MODES, STORAGE } = globalThis.REPOLENS;
+  const { MSG, PAGE_TYPES, MODES, STORAGE, COMMENT_FOOTER } = globalThis.REPOLENS;
   const { getQuestionChips, STATIC_QUESTIONS } = globalThis.RepoLensQuestions;
   const { repoFromPath } = globalThis.RepoLensPageDetector;
 
@@ -244,6 +244,51 @@
     inputEl.placeholder = 'Ask about this page…';
   }
 
+  // ─── Selected code attached to the next question ────────────────────────────
+  const selectionBar = document.getElementById('selection-bar');
+  const selectionLabelEl = document.getElementById('selection-label');
+  const SELECTION_KEEP_CHARS = 8000;
+  const DEFAULT_SELECTION_QUESTION = 'Explain this code.';
+  /** { text, path, startLine, endLine } waiting for the next question */
+  let attached = null;
+
+  /** "Lines 12–18 · RetryPolicy.java" */
+  function selectionLabel(sel) {
+    const file = String(sel?.path || '').split('/').pop();
+    const lines = sel?.startLine
+      ? (sel.endLine && sel.endLine !== sel.startLine ? `Lines ${sel.startLine}–${sel.endLine}` : `Line ${sel.startLine}`)
+      : 'Selected code';
+    return file ? `${lines} · ${file}` : lines;
+  }
+
+  function attachSelection(sel) {
+    attached = { ...sel, text: String(sel.text || '').slice(0, SELECTION_KEEP_CHARS) };
+    selectionLabelEl.textContent = selectionLabel(attached);
+    selectionLabelEl.title = attached.path || '';
+    selectionBar.classList.remove('is-hidden');
+    inputEl.placeholder = `Ask about the selected code, or press Enter for "${DEFAULT_SELECTION_QUESTION}"`;
+    inputEl.focus();
+  }
+
+  function clearSelection() {
+    attached = null;
+    selectionBar.classList.add('is-hidden');
+    renderAiButton();
+  }
+
+  document.getElementById('selection-clear').addEventListener('click', () => {
+    clearSelection();
+    inputEl.focus();
+  });
+
+  /** Pick up a selection the page handed to the background for this tab. */
+  function takeSelection() {
+    if (activeTabId == null) return;
+    chrome.runtime.sendMessage({ type: MSG.TAKE_SELECTION, tabId: activeTabId })
+      .then((res) => { if (res?.selection) attachSelection(res.selection); })
+      .catch(() => {});
+  }
+
   function modelSelect(p) {
     const select = document.createElement('select');
     select.className = 'ai-model';
@@ -405,6 +450,7 @@
     const c = s[STORAGE.COMPARE] || {};
     ai.compare = { on: Boolean(c.on), providers: Array.isArray(c.providers) ? c.providers : [] };
     renderAiButton();
+    if (attached) inputEl.placeholder = `Ask about the selected code, or press Enter for "${DEFAULT_SELECTION_QUESTION}"`;
     if (!aiMenu.classList.contains('is-hidden')) renderAiMenu();
   }
 
@@ -493,6 +539,8 @@
   // ─── Page rendering ─────────────────────────────────────────────────────────
   function renderPage(page, signals) {
     currentPage = page;
+    // "Add as comment" buttons only show on pull requests (see panel.css).
+    document.body.classList.toggle('on-pr', page?.type === PAGE_TYPES.PR);
     if (signals && page) {
       page.signals = { ...(page.signals || {}), ...signals };
     }
@@ -618,6 +666,13 @@
       where.className = 'q-page';
       where.textContent = turn.pageLabel;
       q.appendChild(where);
+    }
+    if (turn.selection) {
+      const sel = document.createElement('div');
+      sel.className = 'q-page q-selection';
+      sel.textContent = `About ${selectionLabel(turn.selection)}`;
+      sel.title = turn.selection.path || '';
+      q.appendChild(sel);
     }
     el.appendChild(q);
 
@@ -772,6 +827,7 @@
           fromChip: true,
           forceMode: turn.mode,
           targets: [{ providerId: current.providerId, model: modelOf(current.providerId) }],
+          selection: turn.selection || null,
         }));
         actions.appendChild(retry);
         if (help) actions.appendChild(changeModelButton());
@@ -783,6 +839,10 @@
         ...turn,
         answer: current.answer,
         compareTargets: turn.results.map((r) => ({ providerId: r.providerId, model: r.model })),
+        allAnswers: turn.results
+          .filter((r) => r.status === 'done' && r.answer)
+          .map((r) => `## ${shortName(r.providerId)}${r.meta?.model ? ` · ${r.meta.model}` : ''}\n\n${r.answer}`)
+          .join('\n\n'),
       }));
       const line = metaLine(current.meta, turn.mode);
       if (line) {
@@ -832,25 +892,67 @@
     if (type && text) typeAnswer(bodyEl, text);
   }
 
+  function copyButton(label, title, getText) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'action-btn copy-btn';
+    btn.textContent = label;
+    btn.title = title;
+    btn.addEventListener('click', () => {
+      navigator.clipboard.writeText(getText()).then(() => {
+        btn.textContent = 'Copied!';
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+          btn.textContent = label;
+          btn.classList.remove('is-copied');
+        }, 1500);
+      }).catch(() => {});
+    });
+    return btn;
+  }
+
+  /** Puts the answer in the pull request's comment box; the user posts it. */
+  function commentButton(turn, row) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'action-btn comment-btn';
+    btn.textContent = 'Add as comment';
+    btn.title = "Put this answer in the pull request's comment box. Nothing is posted until you press Comment.";
+    btn.addEventListener('click', async () => {
+      row.querySelector('.action-note')?.remove();
+      const res = await chrome.runtime
+        .sendMessage({ type: MSG.INSERT_COMMENT, tabId: activeTabId, text: `${turn.answer || ''}${COMMENT_FOOTER}` })
+        .catch(() => null);
+      const note = document.createElement('p');
+      note.className = 'action-note';
+      if (res?.ok) {
+        btn.textContent = 'Added';
+        btn.classList.add('is-copied');
+        note.textContent = 'Added to the comment box on the page. Review it, then press Comment.';
+        setTimeout(() => {
+          btn.textContent = 'Add as comment';
+          btn.classList.remove('is-copied');
+        }, 2000);
+      } else {
+        note.classList.add('is-error');
+        note.textContent = res?.reason === 'no-box'
+          ? "No comment box on this tab. Open the pull request's Conversation tab, then try again."
+          : 'Couldn\u2019t reach the page. Reload the GitHub tab and try again.';
+      }
+      row.after(note);
+    });
+    return btn;
+  }
+
   function buildActions(turn) {
     const row = document.createElement('div');
     row.className = 'answer-actions';
 
-    const copy = document.createElement('button');
-    copy.type = 'button';
-    copy.className = 'action-btn copy-btn';
-    copy.textContent = 'Copy';
-    copy.addEventListener('click', () => {
-      navigator.clipboard.writeText(turn.answer || '').then(() => {
-        copy.textContent = 'Copied!';
-        copy.classList.add('is-copied');
-        setTimeout(() => {
-          copy.textContent = 'Copy';
-          copy.classList.remove('is-copied');
-        }, 1500);
-      }).catch(() => {});
-    });
-    row.appendChild(copy);
+    row.appendChild(copyButton('Copy', 'Copy this answer as Markdown', () => turn.answer || ''));
+    if (turn.allAnswers && turn.allAnswers !== turn.answer) {
+      row.appendChild(copyButton('Copy all', 'Copy every AI\u2019s answer as Markdown, one heading each', () => turn.allAnswers));
+    }
+    row.appendChild(commentButton(turn, row));
 
     if (turn.mode === MODES.INSTANT) {
       const deepen = document.createElement('button');
@@ -861,7 +963,7 @@
       deepen.disabled = isAsking;
       deepen.addEventListener('click', () => {
         setMode(MODES.DEEP);
-        askQuestion(turn.question, { fromChip: true, forceMode: MODES.DEEP, targets: turn.compareTargets });
+        askQuestion(turn.question, { fromChip: true, forceMode: MODES.DEEP, targets: turn.compareTargets, selection: turn.selection || null });
       });
       row.appendChild(deepen);
     }
@@ -947,7 +1049,7 @@
       .filter((t) => t.status === 'done')
       .slice(-HISTORY_TURNS)
       .map((t) => ({
-        question: t.question,
+        question: t.selection ? `${t.question} (about ${selectionLabel(t.selection)})` : t.question,
         answer: (t.compare && t.results ? activeResult(t).answer : t.answer) || '',
         pageLabel: t.pageLabel || '',
       }))
@@ -960,12 +1062,16 @@
     const targets = turn.compare && turn.results
       ? turn.results.map((r) => ({ providerId: r.providerId, model: modelOf(r.providerId) }))
       : turn.providerId ? [{ providerId: turn.providerId, model: modelOf(turn.providerId) }] : undefined;
-    askQuestion(turn.question, { fromChip: true, forceMode: turn.mode, targets });
+    askQuestion(turn.question, { fromChip: true, forceMode: turn.mode, targets, selection: turn.selection || null });
   }
 
-  function askQuestion(question, { fromChip = false, forceMode, targets } = {}) {
-    const q = (question || '').trim();
-    if (!q || isAsking) return;
+  /** selection: undefined uses the attached selection; null asks without one. */
+  function askQuestion(question, { fromChip = false, forceMode, targets, selection } = {}) {
+    if (isAsking) return;
+    const sel = selection === undefined ? attached : selection;
+    const q = (question || '').trim() || (sel ? DEFAULT_SELECTION_QUESTION : '');
+    if (!q) return;
+    if (selection === undefined && attached) clearSelection();
 
     const mode = forceMode || currentMode;
     if (!fromChip) inputEl.value = '';
@@ -983,6 +1089,7 @@
       meta: null,
       status: 'pending',
     };
+    if (sel) turn.selection = sel;
     if (compare) {
       turn.compare = true;
       turn.results = asked.map((t) => ({ providerId: t.providerId, model: t.model, status: 'pending', answer: '', meta: null }));
@@ -1155,6 +1262,7 @@
       cacheable,
       targets: asked,
       history,
+      selection: sel || undefined,
     });
   }
 
@@ -1211,6 +1319,7 @@
         tabId: tab.id,
       });
       await switchToPage(response?.page || null, response?.signals || null);
+      takeSelection();
     } catch (err) {
       console.warn('[RepoLens] Could not load page info:', err);
       await switchToPage(null);
@@ -1222,6 +1331,7 @@
     if (message?.type === MSG.PAGE_INFO && message.page && sender?.tab?.id === activeTabId) {
       switchToPage(message.page);
     }
+    if (message?.type === MSG.SELECTION_READY && message.tabId === activeTabId) takeSelection();
     if (message?.type === MSG.PREFETCH_DONE && message.signals && currentPage) {
       currentPage.signals = { ...(currentPage.signals || {}), ...message.signals };
       renderChips(getQuestionChips(currentPage.type, currentPage));

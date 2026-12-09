@@ -42,11 +42,29 @@ const PREF_KEYS = [
   STORAGE.GITHUB_TOKEN,
   STORAGE.GHE_HOST,
   STORAGE.GHE_TOKEN,
+  STORAGE.ANSWER_LANGUAGE,
   ...Object.values(PROVIDERS).flatMap((p) => [p.keyStorage, p.modelStorage]),
 ];
 const stored = {};
 
 const gheHost = () => String(stored[STORAGE.GHE_HOST] || '').toLowerCase();
+
+/**
+ * English name of the language answers should be written in, or '' to leave
+ * it to the model. "Browser language" on an English browser adds nothing.
+ */
+function answerLanguage() {
+  let code = stored[STORAGE.ANSWER_LANGUAGE] || 'auto';
+  if (code === 'auto') {
+    code = chrome.i18n?.getUILanguage?.() || navigator.language || 'en';
+    if (/^en\b/i.test(code)) return '';
+  }
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || '';
+  } catch {
+    return '';
+  }
+}
 
 const prefsReady = chrome.storage.local.get(PREF_KEYS).then((s) => {
   Object.assign(stored, s);
@@ -305,6 +323,16 @@ function togglePanel(tab) {
 // Without a side panel API (Firefox), the shortcut toggles the in-page drawer
 // that content/content.js docks into the GitHub page.
 chrome.commands?.onCommand?.addListener(async (command, tab) => {
+  if (command === 'ask-selection') {
+    // sidePanel.open() needs the shortcut's user gesture, so it runs before any await.
+    if (chrome.sidePanel && tab?.id != null && isGitHubUrl(tab.url || '')) {
+      enablePanelForTab(tab.id);
+      chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+    }
+    const target = tab?.id != null ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+    if (target?.id != null) chrome.tabs.sendMessage(target.id, { type: MSG.SELECTION_REQUEST }).catch(() => {});
+    return;
+  }
   if (command !== 'toggle-panel') return;
   if (chrome.sidePanel) {
     togglePanel(tab);
@@ -313,6 +341,26 @@ chrome.commands?.onCommand?.addListener(async (command, tab) => {
   const target = tab?.id != null ? tab : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   if (target?.id != null) chrome.tabs.sendMessage(target.id, { type: MSG.DRAWER_TOGGLE }).catch(() => {});
 });
+
+// ─── Selected code ──────────────────────────────────────────────────────────
+// The content script sends a selection; it waits here until that tab's panel
+// (which may still be opening) takes it.
+
+const SELECTION_TTL = 2 * 60 * 1000;
+/** @type {Map<number, { selection: object, at: number }>} */
+const pendingSelections = new Map();
+
+function cleanSelection(s) {
+  const text = typeof s?.text === 'string' ? s.text.slice(0, 20_000) : '';
+  if (!text.trim()) return null;
+  const line = (n) => (Number.isInteger(n) && n > 0 ? n : null);
+  return {
+    text,
+    path: typeof s.path === 'string' ? s.path.slice(0, 300) : '',
+    startLine: line(s.startLine),
+    endLine: line(s.endLine),
+  };
+}
 
 // ─── Pre-fetch on tab navigation ────────────────────────────────────────────
 
@@ -416,6 +464,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         disablePanelForTab(tabId);
         sendResponse({ ok: false, error: String(err) });
       });
+    return true;
+  }
+
+  if (message.type === MSG.ASK_SELECTION) {
+    const tabId = sender.tab?.id;
+    const selection = cleanSelection(message.selection);
+    if (typeof tabId !== 'number' || !selection) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    if (message.page) pageInfoByTab.set(tabId, message.page);
+    pendingSelections.set(tabId, { selection, at: Date.now() });
+    // From the on-page button: open the side panel in this click's gesture.
+    if (message.openPanel && chrome.sidePanel) {
+      const wasOpen = panelEnabledTabs.has(tabId);
+      enablePanelForTab(tabId);
+      chrome.sidePanel.open({ tabId }).catch(() => { if (!wasOpen) disablePanelForTab(tabId); });
+    }
+    chrome.runtime.sendMessage({ type: MSG.SELECTION_READY, tabId }).catch(() => {});
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message.type === MSG.TAKE_SELECTION) {
+    const tabId = message.tabId ?? sender.tab?.id;
+    const entry = pendingSelections.get(tabId);
+    pendingSelections.delete(tabId);
+    sendResponse({ selection: entry && Date.now() - entry.at < SELECTION_TTL ? entry.selection : null });
+    return false;
+  }
+
+  if (message.type === MSG.INSERT_COMMENT) {
+    const tabId = message.tabId ?? sender.tab?.id;
+    if (typeof tabId !== 'number' || typeof message.text !== 'string') {
+      sendResponse({ ok: false, reason: 'no-tab' });
+      return false;
+    }
+    chrome.tabs
+      .sendMessage(tabId, { type: MSG.INSERT_COMMENT, text: message.text })
+      .then((res) => sendResponse(res || { ok: false, reason: 'no-box' }))
+      .catch(() => sendResponse({ ok: false, reason: 'no-page' }));
     return true;
   }
 
@@ -585,10 +674,14 @@ async function handleAskMessage(message, safeSend, signal) {
   const page = message.page || (typeof message.tabId === 'number' ? pageInfoByTab.get(message.tabId) : null) || {};
 
   const pageKey = makePageKey(page);
+  const selection = cleanSelection(message.selection);
+  const language = answerLanguage();
   // A follow-up's answer depends on the earlier turns, so only fresh questions are cached.
   const hasHistory = Array.isArray(message.history) && message.history.length > 0;
   const cacheKeyFor = (t) =>
-    message.cacheable && !hasHistory && pageKey ? `${pageKey}:${mode}:${t.provider.id}:${t.model}:${question}` : null;
+    message.cacheable && !hasHistory && !selection && pageKey
+      ? `${pageKey}:${mode}:${t.provider.id}:${t.model}:${language}:${question}`
+      : null;
 
   // Serve cached answers first; only the rest need page and GitHub context.
   const pending = [];
@@ -629,6 +722,8 @@ async function handleAskMessage(message, safeSend, signal) {
     pageScrape,
     page,
     history: message.history,
+    selection,
+    language,
   });
 
   // Port messages reset the service worker's 30s idle timer during long streams.
@@ -723,4 +818,5 @@ async function requestPageScrape(tabId) {
 chrome.tabs.onRemoved.addListener((tabId) => {
   pageInfoByTab.delete(tabId);
   panelEnabledTabs.delete(tabId);
+  pendingSelections.delete(tabId);
 });

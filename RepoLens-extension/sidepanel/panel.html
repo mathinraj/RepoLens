@@ -98,6 +98,13 @@
           <button type="button" id="ai-settings" class="ai-settings">Manage keys in Settings</button>
         </div>
       </div>
+      <div id="selection-bar" class="selection-bar is-hidden">
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="m11.28 3.22 4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L13.94 8l-3.72-3.72a.75.75 0 0 1 1.06-1.06Zm-6.56 0a.75.75 0 0 1 0 1.06L1 8l3.72 3.72a.75.75 0 0 1-1.06 1.06L-.6 8.53a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z"/></svg>
+        <span id="selection-label" class="selection-label"></span>
+        <button type="button" id="selection-clear" class="selection-clear" aria-label="Don't ask about the selected code" title="Remove">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.75.75 0 1 1 1.06 1.06L9.06 8l3.22 3.22a.75.75 0 1 1-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 0 1-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>
+        </button>
+      </div>
       <form id="ask-form" class="ask-form" autocomplete="off">
         <textarea
           id="question-input"

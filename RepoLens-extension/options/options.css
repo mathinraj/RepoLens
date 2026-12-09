@@ -649,3 +649,5 @@ input.is-locked { cursor: pointer; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
   .tour-spot, .tour-card { transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease; }
 }
+
+kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--field); color: var(--fg); font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }

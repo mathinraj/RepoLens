@@ -193,3 +193,26 @@ html.repolens-drawer-open #repolens-root { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   #repolens-drawer, #repolens-drawer.is-open { transition: none; }
 }
+
+/* "Ask RepoLens" next to selected code */
+.repolens-ask-sel {
+  all: initial;
+  position: fixed;
+  z-index: 2147483646;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  background: #101827;
+  color: #f8fafc;
+  font: 600 12.5px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 6px 18px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.repolens-ask-sel.is-visible { display: inline-flex; }
+.repolens-ask-sel:hover { background: #17233a; }
+.repolens-ask-sel:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.repolens-ask-sel svg { width: 14px; height: 14px; color: #38bdf8; fill: none; }

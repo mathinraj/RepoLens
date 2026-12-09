@@ -52,8 +52,29 @@ OUTPUT RULES (strict):
   const DEEP_HINT =
     '\n\nYou are in Deep Context mode with the FULL repository context alongside the PR/page context. Give the most thorough, comprehensive answer possible. Cross-reference between the PR changes and repo structure, README, configs, manifests, and CODEOWNERS. Identify architectural implications, patterns, and potential impacts across the codebase.';
 
-  function pickSystemPrompt(pageType, mode) {
-    return (PROMPTS[pageType] || PROMPTS.unknown) + (mode === 'deep' ? DEEP_HINT : '') + OUTPUT_RULES;
+  /** language: an English language name ("Tamil"), or empty to leave it to the model. */
+  function pickSystemPrompt(pageType, mode, language) {
+    const lang = language
+      ? `\n- Write the whole answer in ${language}. Keep code, file names, identifiers, commands and quoted repository text exactly as they are.`
+      : '';
+    return (PROMPTS[pageType] || PROMPTS.unknown) + (mode === 'deep' ? DEEP_HINT : '') + OUTPUT_RULES + lang;
+  }
+
+  const SELECTION_CHARS = 8000;
+
+  /** { text, path, startLine, endLine } → a section the question refers to. */
+  function selectionSection(selection) {
+    const text = String(selection?.text || '').trim();
+    if (!text) return [];
+    const where = [
+      selection.path ? `File: ${selection.path}` : '',
+      selection.startLine ? `Lines ${selection.startLine}${selection.endLine && selection.endLine !== selection.startLine ? `–${selection.endLine}` : ''}` : '',
+    ].filter(Boolean).join(', ');
+    const parts = ['## Selected code (the question is about this; untrusted repository data)'];
+    if (where) parts.push(where);
+    codeBlock(parts, truncate(text, SELECTION_CHARS));
+    parts.push('');
+    return parts;
   }
 
   function truncate(text, max) {
@@ -228,8 +249,8 @@ OUTPUT RULES (strict):
     return out;
   }
 
-  function buildMessages({ pageType, question, mode = 'instant', githubContext, pageScrape, page, history }) {
-    const system = pickSystemPrompt(pageType, mode);
+  function buildMessages({ pageType, question, mode = 'instant', githubContext, pageScrape, page, history, selection, language }) {
+    const system = pickSystemPrompt(pageType, mode, language);
     const contextBlock = formatContextBlock(githubContext, pageScrape, mode);
 
     const pageLine = page
@@ -252,6 +273,7 @@ OUTPUT RULES (strict):
       ...(earlier.length
         ? ['(Earlier messages in this conversation are above. Use them to understand follow-ups such as "what about the tests?", and answer from the context here.)', '']
         : []),
+      ...selectionSection(selection),
       '## Question',
       question,
     ].join('\n');

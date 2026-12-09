@@ -582,6 +582,36 @@
     runChecks();
   });
 
+  // ─── Answer language ────────────────────────────────────────────────────────
+  const languageSelect = document.getElementById('answer-language');
+  const browserLanguage = (() => {
+    const code = chrome.i18n?.getUILanguage?.() || navigator.language || 'en';
+    try {
+      return new Intl.DisplayNames([code], { type: 'language' }).of(code) || code;
+    } catch {
+      return code;
+    }
+  })();
+  languageSelect.append(new Option(`Browser language (${browserLanguage})`, 'auto'));
+  for (const [code, name] of globalThis.REPOLENS.ANSWER_LANGUAGES) languageSelect.append(new Option(name, code));
+
+  chrome.storage.local.get(STORAGE.ANSWER_LANGUAGE).then((s) => {
+    const value = s[STORAGE.ANSWER_LANGUAGE] || 'auto';
+    languageSelect.value = [...languageSelect.options].some((o) => o.value === value) ? value : 'auto';
+  });
+
+  languageSelect.addEventListener('change', async () => {
+    await chrome.storage.local.set({ [STORAGE.ANSWER_LANGUAGE]: languageSelect.value });
+    toast('Saved');
+  });
+
+  // Shows the shortcut the user actually set, where the browser allows reading it.
+  chrome.commands?.getAll?.().then((commands) => {
+    const cmd = commands.find((c) => c.name === 'ask-selection');
+    const kbd = document.getElementById('selection-shortcut');
+    if (cmd && kbd) kbd.textContent = cmd.shortcut || 'not set';
+  }).catch(() => {});
+
   // ─── Conversation history scope ─────────────────────────────────────────────
   const scopeToggle = document.getElementById('history-scope-toggle');
   const scopeHint = document.getElementById('history-scope-hint');
@@ -652,6 +682,7 @@
     { target: '[data-tour="model"]', title: 'Choose a model', text: 'The default is a good start. Once your key works, this lists the models it can use.' },
     { target: '[data-tour="github"]', title: 'GitHub token (optional)', text: 'Public repos work without one. Add a read-only token for private repos and higher GitHub limits. Open "How to create a token" for the steps.' },
     { target: '[data-tour="ghe"]', title: 'GitHub Enterprise (optional)', text: 'If your company runs its own GitHub server, connect it here and RepoLens works there too.' },
+    { target: '[data-tour="answers"]', title: 'Answer language', text: 'Get answers in your language. Code and file names stay as they are.' },
     { target: '[data-tour="convo"]', title: 'Conversations', text: 'Keep one conversation per repo, or a separate one for each page.' },
     { target: '[data-tour="lens"]', title: 'On-page lens', text: 'The lens button on GitHub pages. Hide it if you prefer the toolbar icon or the keyboard shortcut.' },
     { target: '[data-tour="security"]', title: 'Protect your keys', text: `Turn on ${auth} so showing or changing a key needs your fingerprint or face. Changes on this page save automatically. Replay this tour from the top anytime.` },

@@ -103,7 +103,39 @@ const REPOLENS = {
     LOCK_NUDGE_DISMISSED: 'repolensLockNudgeDismissed',
     /** true once the Settings tour was finished or skipped */
     SETTINGS_TOUR_DONE: 'repolensSettingsTourDone',
+    /** 'auto' (browser language) or a code from ANSWER_LANGUAGES */
+    ANSWER_LANGUAGE: 'repolensAnswerLanguage',
   },
+
+  /** Languages offered for answers: [code, name in that language]. */
+  ANSWER_LANGUAGES: [
+    ['en', 'English'],
+    ['ar', 'العربية'],
+    ['bn', 'বাংলা'],
+    ['de', 'Deutsch'],
+    ['es', 'Español'],
+    ['fr', 'Français'],
+    ['hi', 'हिन्दी'],
+    ['id', 'Bahasa Indonesia'],
+    ['it', 'Italiano'],
+    ['ja', '日本語'],
+    ['ko', '한국어'],
+    ['ml', 'മലയാളം'],
+    ['nl', 'Nederlands'],
+    ['pl', 'Polski'],
+    ['pt-BR', 'Português (Brasil)'],
+    ['ru', 'Русский'],
+    ['ta', 'தமிழ்'],
+    ['te', 'తెలుగు'],
+    ['tr', 'Türkçe'],
+    ['uk', 'Українська'],
+    ['vi', 'Tiếng Việt'],
+    ['zh-CN', '简体中文'],
+    ['zh-TW', '繁體中文'],
+  ],
+
+  /** Appended to answers added as a GitHub comment; the user can delete it. */
+  COMMENT_FOOTER: '\n\n<sub>Answered with [RepoLens](https://repolensio.vercel.app)</sub>',
 
   /** When the popup asks for a store rating. */
   RATE: {
@@ -171,6 +203,16 @@ const REPOLENS = {
     PANEL_STATE: 'REPOLENS_PANEL_STATE',
     PANEL_OPENED: 'REPOLENS_PANEL_OPENED',
     CLOSE_PANEL: 'REPOLENS_CLOSE_PANEL',
+    /** Selected code: content script → background (stored per tab until the panel takes it) */
+    ASK_SELECTION: 'REPOLENS_ASK_SELECTION',
+    /** Background → panels: a selection is waiting for this tab */
+    SELECTION_READY: 'REPOLENS_SELECTION_READY',
+    /** Panel → background: hand over (and clear) this tab's waiting selection */
+    TAKE_SELECTION: 'REPOLENS_TAKE_SELECTION',
+    /** Background → content script: send the current selection (keyboard shortcut) */
+    SELECTION_REQUEST: 'REPOLENS_SELECTION_REQUEST',
+    /** Panel → background → content script: put an answer in the page's comment box */
+    INSERT_COMMENT: 'REPOLENS_INSERT_COMMENT',
   },
 
   PAGE_TYPES: {

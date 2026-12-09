@@ -41,6 +41,26 @@ const tests = {
     assert.strictEqual(last.role, 'assistant');
     assert.ok(last.content.length < 1600 && last.content.includes('shortened'));
   },
+  'selected code goes right before the question, with file and lines': () => {
+    const { messages } = buildMessages({
+      ...base,
+      question: 'Why is this retried?',
+      selection: { text: 'retry(3)', path: 'src/RetryPolicy.java', startLine: 12, endLine: 18 },
+    });
+    const content = messages[0].content;
+    const at = content.indexOf('## Selected code');
+    assert.ok(at > 0 && at < content.indexOf('## Question'));
+    assert.ok(content.includes('File: src/RetryPolicy.java, Lines 12–18'));
+    assert.ok(content.includes('```\nretry(3)\n```'));
+  },
+  'no selection section without selected text': () => {
+    const { messages } = buildMessages({ ...base, question: 'q', selection: { text: '  ', path: 'a.js' } });
+    assert.ok(!messages[0].content.includes('Selected code'));
+  },
+  'answer language is an instruction in the system prompt': () => {
+    assert.ok(buildMessages({ ...base, question: 'q', language: 'Tamil' }).system.includes('Write the whole answer in Tamil.'));
+    assert.ok(!buildMessages({ ...base, question: 'q' }).system.includes('Write the whole answer'));
+  },
 };
 
 let failed = 0;

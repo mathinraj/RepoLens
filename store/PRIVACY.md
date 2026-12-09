@@ -12,6 +12,7 @@ RepoLens is a browser extension for Chrome, Edge, and Firefox that answers quest
 | Visible content of the current github.com page (PR title/description, file text, README, commit message) | Read **only when you ask a question**, to give the AI context | Sent to your selected AI provider with your question |
 | Repository data from the GitHub API (README, diffs, file contents, comments, CODEOWNERS) | To give the AI accurate context for your question | Fetched from `api.github.com`, then sent to your selected AI provider with your question |
 | Questions you type | To answer them | Sent to your selected AI provider |
+| Code you select on a GitHub page (only when you choose "Ask RepoLens" or press the shortcut) | So you can ask about those exact lines | Sent to your selected AI provider with your question |
 | Your AI provider API key(s), optional GitHub token, and optional GitHub Enterprise host and token | To call those services on your behalf | Stored in your browser; each key is sent only to the service that issued it |
 | Conversation history (your questions and answers, up to 30 per repository, or per page if you choose that in Settings) | So answers are still there when you come back | Stored in your browser only |
 | Settings (provider, model, mode, pre-fetch toggle, where the on-page lens is hidden) | To remember your settings | Stored in your browser only |

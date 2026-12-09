@@ -9,6 +9,7 @@ WHAT REPOLENS ACCESSES
 - Visible content of the current github.com page (pull request title and description, file text, README, commit message): read only when you ask a question, and sent to your selected AI provider with that question.
 - Repository data from the GitHub API (README, diffs, file contents, review comments, CODEOWNERS): fetched from api.github.com to give the AI accurate context, then sent to your selected AI provider with your question.
 - Questions you type: sent to your selected AI provider to answer them.
+- Code you select on a GitHub page: sent to your selected AI provider with your question, only when you choose "Ask RepoLens" or press the shortcut.
 - Your AI provider API key(s), optional GitHub token, and optional GitHub Enterprise host and token: stored in your browser. Each key is sent only to the service that issued it.
 - Conversation history (up to 30 questions and answers per repository, or per page if you choose that in Settings): stored in your browser only.
 - Preferences (provider, model, mode, pre-fetch, where the on-page lens is hidden): stored in your browser only.

@@ -306,6 +306,162 @@
     return scrape;
   }
 
+  // ─── Selected code ───────────────────────────────────────────────────────
+  // GitHub's file view selects inside a hidden read-only textarea; diffs and
+  // older views use table rows with data-line-number cells.
+  const CODE_TEXTAREA = '#read-only-cursor-text-area';
+  const CODE_AREA = `pre, table, ${CODE_TEXTAREA}, .react-code-lines, .react-code-text, [class*="blob-code"], [class*="diff-text"], [data-testid*="diff"]`;
+  const MAX_SELECTION = 20_000;
+  let askSelBtn = null;
+
+  const elementOf = (node) => (node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement);
+
+  function lineNumberAt(node) {
+    const el = elementOf(node);
+    if (!el) return null;
+    const row = el.closest('tr');
+    if (row) {
+      const nums = [...row.querySelectorAll('[data-line-number]')]
+        .map((c) => parseInt(c.getAttribute('data-line-number'), 10))
+        .filter((n) => n > 0);
+      if (nums.length) return nums[nums.length - 1];
+    }
+    const own = el.closest('[data-line-number]');
+    const n = own ? parseInt(own.getAttribute('data-line-number'), 10) : NaN;
+    if (n > 0) return n;
+    const lc = el.closest('[id^="LC"]');
+    const m = lc ? parseInt(lc.id.slice(2), 10) : NaN;
+    return m > 0 ? m : null;
+  }
+
+  function filePathAt(node, page) {
+    const holder = elementOf(node)?.closest('[data-tagsearch-path], [data-path], [data-file-path]');
+    return holder?.getAttribute('data-tagsearch-path') || holder?.getAttribute('data-path')
+      || holder?.getAttribute('data-file-path') || page.filePath || '';
+  }
+
+  /** { text, path, startLine, endLine } for the selected code, or null. */
+  function readSelection() {
+    const page = currentPage || getPageInfo();
+    const active = document.activeElement;
+    if (active?.matches?.(CODE_TEXTAREA) && active.selectionEnd > active.selectionStart) {
+      const text = active.value.slice(active.selectionStart, active.selectionEnd);
+      const startLine = active.value.slice(0, active.selectionStart).split('\n').length;
+      const endLine = startLine + text.replace(/\n$/, '').split('\n').length - 1;
+      return { text: text.slice(0, MAX_SELECTION), path: page.filePath || '', startLine, endLine };
+    }
+    const sel = window.getSelection();
+    const text = sel?.toString() || '';
+    if (!text.trim() || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    let start = lineNumberAt(range.startContainer);
+    let end = lineNumberAt(range.endContainer);
+    if (start && end && start > end) [start, end] = [end, start];
+    return { text: text.slice(0, MAX_SELECTION), path: filePathAt(range.startContainer, page), startLine: start, endLine: end || start };
+  }
+
+  function hasCodeSelection() {
+    const active = document.activeElement;
+    if (active?.matches?.(CODE_TEXTAREA)) return active.selectionEnd - active.selectionStart > 1;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount || sel.toString().trim().length < 2) return false;
+    const el = elementOf(sel.getRangeAt(0).commonAncestorContainer);
+    return Boolean(el?.closest(CODE_AREA)) && !el.closest('textarea, input, [contenteditable="true"]');
+  }
+
+  function send(message) {
+    try {
+      chrome.runtime.sendMessage(message)?.catch?.(() => {});
+    } catch {
+      contextInvalid = true;
+    }
+  }
+
+  /** Hand the selection to the panel and open it. */
+  function askAboutSelection({ openPanel }) {
+    if (!isContextValid()) return;
+    const selection = readSelection();
+    const page = currentPage || getPageInfo();
+    const inPage = STORE === 'firefox';
+    if (selection) send({ type: MSG.ASK_SELECTION, selection, page, openPanel: openPanel && !inPage });
+    else if (openPanel && !inPage) send({ type: MSG.OPEN_PANEL, page });
+    if (inPage) toggleDrawer(true);
+  }
+
+  function hideAskSel() {
+    askSelBtn?.classList.remove('is-visible');
+  }
+
+  function showAskSel(x, y) {
+    if (!askSelBtn) {
+      askSelBtn = document.createElement('button');
+      askSelBtn.type = 'button';
+      askSelBtn.className = 'repolens-ask-sel';
+      askSelBtn.innerHTML = '<svg viewBox="6 6 116 116" aria-hidden="true"><circle cx="56" cy="55" r="34" fill="none" stroke="currentColor" stroke-width="12"/><path d="m81 80 25 25" stroke="currentColor" stroke-width="14" stroke-linecap="round"/></svg><span>Ask RepoLens</span>';
+      askSelBtn.title = 'Ask RepoLens about the selected code';
+      // Keep the selection when the button is pressed.
+      askSelBtn.addEventListener('mousedown', (e) => e.preventDefault());
+      askSelBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        askAboutSelection({ openPanel: true });
+        hideAskSel();
+      });
+      document.documentElement.appendChild(askSelBtn);
+    }
+    const w = 132;
+    askSelBtn.style.left = `${Math.min(Math.max(8, x), window.innerWidth - w - 8)}px`;
+    askSelBtn.style.top = `${Math.min(Math.max(8, y), window.innerHeight - 40)}px`;
+    askSelBtn.classList.add('is-visible');
+  }
+
+  document.addEventListener('mouseup', (e) => {
+    if (askSelBtn?.contains(e.target)) return;
+    setTimeout(() => {
+      if (!isContextValid() || !currentPage || Lens.stateFor(lensHidden, currentPage) !== 'shown' || !hasCodeSelection()) {
+        hideAskSel();
+        return;
+      }
+      const sel = window.getSelection();
+      const rects = sel?.rangeCount && !document.activeElement?.matches?.(CODE_TEXTAREA)
+        ? sel.getRangeAt(0).getClientRects()
+        : [];
+      const last = rects.length ? rects[rects.length - 1] : null;
+      if (last && last.width + last.height > 0) showAskSel(last.right + 6, last.bottom + 6);
+      else showAskSel(e.clientX + 10, e.clientY + 14);
+    }, 0);
+  }, true);
+  document.addEventListener('mousedown', (e) => { if (!askSelBtn?.contains(e.target)) hideAskSel(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideAskSel(); }, true);
+  window.addEventListener('scroll', hideAskSel, { passive: true, capture: true });
+
+  // ─── Answer as a GitHub comment ──────────────────────────────────────────
+  // The text goes into GitHub's own comment box; the user reviews it and posts.
+  const COMMENT_BOXES = [
+    'textarea#new_comment_field',
+    'textarea[name="comment[body]"]',
+    'textarea[aria-label="Markdown value"]',
+    'textarea[placeholder*="comment" i]',
+  ];
+
+  function insertComment(text) {
+    const usable = (t) => t.getClientRects().length > 0 && !t.disabled && !t.readOnly && !t.matches(CODE_TEXTAREA);
+    let box = null;
+    for (const selector of COMMENT_BOXES) {
+      box = [...document.querySelectorAll(selector)].find(usable);
+      if (box) break;
+    }
+    if (!box) return { ok: false, reason: 'no-box' };
+    const value = box.value.trim() ? `${box.value.replace(/\s+$/, '')}\n\n${text}` : text;
+    // The prototype setter, so React-based boxes register the change.
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    box.focus({ preventScroll: true });
+    return { ok: true };
+  }
+
   // Respond when panel/background asks for current page context
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message && message.type === MSG.GET_PAGE_INFO) {
@@ -325,6 +481,15 @@
     if (message && message.type === MSG.DRAWER_STATE) {
       sendResponse({ open: isDrawerOpen() });
       return true;
+    }
+    if (message && message.type === MSG.SELECTION_REQUEST) {
+      askAboutSelection({ openPanel: false });
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (message && message.type === MSG.INSERT_COMMENT) {
+      sendResponse(insertComment(String(message.text || '')));
+      return false;
     }
     return false;
   });
