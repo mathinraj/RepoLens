@@ -31,7 +31,7 @@ The extension compares the latest GitHub release with the installed version to s
 **Name** (from manifest, max 75 characters): `RepoLens – AI Answers for GitHub Repos & PRs`. `short_name` stays `RepoLens` for places Chrome has little room.
 
 **Summary** (from manifest, max 132 chars):
-> Ask AI about any GitHub repo, PR, file, or commit in a side panel. Bring your own Claude, ChatGPT (OpenAI), or Gemini key.
+> Ask AI about any GitHub repo, PR, file, or commit in a side panel. Bring your own Claude, ChatGPT, Gemini, or Grok key.
 
 **Category:** Developer Tools (Productivity → Developer Tools)
 
@@ -56,7 +56,7 @@ TWO MODES
 • Deep: also reads changed files, review comments, linked issues, configs, and CODEOWNERS for a thorough answer.
 
 YOUR AI, YOUR KEY
-• Works with Anthropic Claude, OpenAI (ChatGPT models), and Google Gemini. A free Gemini key works.
+• Works with Anthropic Claude, OpenAI (ChatGPT models), Google Gemini, and xAI Grok. A free Gemini key works.
 • Pick the AI and model for each question right from the side panel.
 • Compare: add two or more keys and send one question to several AIs, then flip between their answers in tabs.
 • Usage is billed to your own account with each provider. No RepoLens account, no subscription.
@@ -76,7 +76,7 @@ PRIVATE BY DESIGN
 
 SETUP
 1. Install RepoLens. A welcome page walks you through setup.
-2. Pick a provider and paste its API key (console.anthropic.com, platform.openai.com, or aistudio.google.com).
+2. Pick a provider and paste its API key (console.anthropic.com, platform.openai.com, aistudio.google.com, or console.x.ai).
 3. Optionally add a GitHub token.
 4. Open any github.com page and click the lens, or press Ctrl/Cmd+Shift+L.
 
@@ -127,7 +127,7 @@ RepoLens answers the user's questions about the GitHub page they are viewing (a 
 | Host `https://api.anthropic.com/*` | When the user selects Anthropic Claude, sends their question and page context to the Claude API with their own API key to generate the answer. |
 | Host `https://api.openai.com/*` | When the user selects OpenAI, sends their question and page context to the OpenAI API with their own API key to generate the answer. |
 | `scripting` | Only for GitHub Enterprise Server: after the user adds their company's GitHub host in Settings and grants access, RepoLens registers its own bundled content script (the same one used on github.com) for that host. No code is injected anywhere else, and no remote code is used. |
-| Optional host `https://*/*` | Not granted at install. Requested only when the user adds a GitHub Enterprise Server host in Settings, and only for that one host (e.g. `https://github.yourcompany.com/*`), so RepoLens can read its pages and call its API. Removing the host gives the access back. |
+| Optional host `https://*/*` | Not granted at install. Requested only in two cases, each for one host: when the user adds a GitHub Enterprise Server host in Settings (e.g. `https://github.yourcompany.com/*`), so RepoLens can read its pages and call its API; and when the user picks xAI Grok, for `https://api.x.ai/*`, to send their question and page context to Grok with their own key. Removing the host gives the access back. |
 | Host `https://generativelanguage.googleapis.com/*` | When the user selects Google Gemini, sends their question and page context to the Gemini API with their own API key to generate the answer. |
 
 **Host permission justification** (the dashboard asks for one combined answer):

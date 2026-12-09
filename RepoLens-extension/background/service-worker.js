@@ -2,7 +2,7 @@
  * RepoLens background script: a service worker in Chrome/Edge, an event page in
  * Firefox (which loads the dependencies from manifest.firefox.json instead).
  * Routes panel open, page context, pre-fetch, and ASK → GitHub API + the
- * user's chosen AI provider (Anthropic, OpenAI, or Gemini).
+ * user's chosen AI provider (Anthropic, OpenAI, Gemini, or xAI Grok).
  */
 
 if (typeof importScripts === 'function') {

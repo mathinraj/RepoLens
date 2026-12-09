@@ -355,7 +355,7 @@ input.is-locked { cursor: pointer; color: var(--muted); }
 /* Provider picker */
 .provider-picker {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 
@@ -388,7 +388,7 @@ input.is-locked { cursor: pointer; color: var(--muted); }
 .provider-state.has-key { color: var(--success); }
 
 @media (max-width: 520px) {
-  .provider-picker { grid-template-columns: 1fr; }
+  .provider-picker { grid-template-columns: 1fr 1fr; }
 }
 
 /* Toggle switch */
@@ -651,3 +651,5 @@ input.is-locked { cursor: pointer; color: var(--muted); }
 }
 
 kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--field); color: var(--fg); font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+.ai-grant { margin-top: 10px; }

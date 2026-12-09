@@ -1,5 +1,5 @@
 /**
- * LLM provider adapters (Anthropic, OpenAI, Gemini) behind one interface:
+ * LLM provider adapters (Anthropic, OpenAI, Gemini, xAI Grok) behind one interface:
  *   streamCompletion(providerId, { apiKey, system, messages, maxTokens, model }, { onChunk, signal })
  *   listModels(providerId, apiKey)
  * All calls use the user's own key, straight from the browser.
@@ -108,56 +108,84 @@
     },
   };
 
-  // ─── OpenAI ─────────────────────────────────────────────────────────────────
+  // ─── OpenAI-compatible APIs (OpenAI, xAI Grok) ──────────────────────────────
+
+  /**
+   * fetch() fails with a bare TypeError when the browser blocks the request,
+   * which for an optional-permission provider usually means access wasn't granted.
+   */
+  async function send(providerId, label, url, init) {
+    try {
+      return await fetch(url, init);
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      const origin = PROVIDERS[providerId].optionalOrigin;
+      const granted = origin && root.chrome?.permissions?.contains
+        ? await root.chrome.permissions.contains({ origins: [origin] }).catch(() => true)
+        : true;
+      if (!granted) {
+        throw httpError(`RepoLens can't reach ${new URL(PROVIDERS[providerId].apiBase).host}. Open Settings, select ${label}, and allow access.`, 403);
+      }
+      throw httpError(`Couldn't reach ${label}. Check your connection and try again.`, 503);
+    }
+  }
+
+  /** isChatModel(id) keeps only chat models from /v1/models. */
+  function openAiCompatible(providerId, label, isChatModel) {
+    const base = () => PROVIDERS[providerId].apiBase;
+    return {
+      label,
+      headers(apiKey) {
+        return { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` };
+      },
+      detail: (j) => j?.error?.message || (typeof j?.error === 'string' ? j.error : '') || j?.message,
+
+      async stream({ apiKey, system, messages, maxTokens, model }, { onChunk, signal }) {
+        const res = await send(providerId, label, `${base()}/v1/chat/completions`, {
+          method: 'POST',
+          headers: this.headers(apiKey),
+          body: JSON.stringify({
+            model,
+            // max_completion_tokens includes reasoning tokens on reasoning models.
+            max_completion_tokens: maxTokens,
+            messages: [{ role: 'system', content: system }, ...messages],
+            stream: true,
+          }),
+          signal,
+        });
+        if (!res.ok) throw await apiError(res, label, this.detail);
+
+        let fullText = '';
+        for await (const event of readSse(res)) {
+          if (event.error) throw httpError(event.error.message || `${label} stream error`, 500);
+          const text = event.choices?.[0]?.delta?.content;
+          if (text) {
+            fullText += text;
+            onChunk?.(text);
+          }
+        }
+        return fullText;
+      },
+
+      async listModels(apiKey) {
+        const res = await send(providerId, label, `${base()}/v1/models`, { headers: this.headers(apiKey) });
+        if (!res.ok) throw await apiError(res, label, this.detail);
+        const data = await res.json();
+        return (data.data || [])
+          .filter((m) => isChatModel(m.id))
+          .sort((a, b) => (b.created || 0) - (a.created || 0))
+          .map((m) => ({ id: m.id, label: m.id }));
+      },
+    };
+  }
 
   // /v1/models also returns embeddings, audio, image, moderation, etc.
   const OPENAI_CHAT_MODEL = /^(gpt-|o\d|chatgpt-)/i;
   const OPENAI_NON_CHAT = /audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation|dall-e|whisper|codex|computer-use|-\d{4}-\d{2}-\d{2}$/i;
+  const openai = openAiCompatible('openai', 'OpenAI', (id) => OPENAI_CHAT_MODEL.test(id) && !OPENAI_NON_CHAT.test(id));
 
-  const openai = {
-    label: 'OpenAI',
-    headers(apiKey) {
-      return { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` };
-    },
-    detail: (j) => j?.error?.message,
-
-    async stream({ apiKey, system, messages, maxTokens, model }, { onChunk, signal }) {
-      const res = await fetch(`${PROVIDERS.openai.apiBase}/v1/chat/completions`, {
-        method: 'POST',
-        headers: this.headers(apiKey),
-        body: JSON.stringify({
-          model,
-          // max_completion_tokens includes reasoning tokens on o-series models.
-          max_completion_tokens: maxTokens,
-          messages: [{ role: 'system', content: system }, ...messages],
-          stream: true,
-        }),
-        signal,
-      });
-      if (!res.ok) throw await apiError(res, this.label, this.detail);
-
-      let fullText = '';
-      for await (const event of readSse(res)) {
-        if (event.error) throw httpError(event.error.message || 'OpenAI stream error', 500);
-        const text = event.choices?.[0]?.delta?.content;
-        if (text) {
-          fullText += text;
-          onChunk?.(text);
-        }
-      }
-      return fullText;
-    },
-
-    async listModels(apiKey) {
-      const res = await fetch(`${PROVIDERS.openai.apiBase}/v1/models`, { headers: this.headers(apiKey) });
-      if (!res.ok) throw await apiError(res, this.label, this.detail);
-      const data = await res.json();
-      return (data.data || [])
-        .filter((m) => OPENAI_CHAT_MODEL.test(m.id) && !OPENAI_NON_CHAT.test(m.id))
-        .sort((a, b) => (b.created || 0) - (a.created || 0))
-        .map((m) => ({ id: m.id, label: m.id }));
-    },
-  };
+  const XAI_NON_CHAT = /image|imagine|video|vision|embed|tts|audio|voice|realtime/i;
+  const xai = openAiCompatible('xai', 'Grok', (id) => /^grok/i.test(id) && !XAI_NON_CHAT.test(id));
 
   // ─── Google Gemini ──────────────────────────────────────────────────────────
 
@@ -224,7 +252,7 @@
     },
   };
 
-  const ADAPTERS = { anthropic, openai, gemini };
+  const ADAPTERS = { anthropic, openai, gemini, xai };
 
   function adapter(providerId) {
     const a = ADAPTERS[providerId];

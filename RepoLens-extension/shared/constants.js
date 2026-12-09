@@ -71,6 +71,20 @@ const REPOLENS = {
       keyStorage: 'repolensGeminiKey',
       modelStorage: 'repolensModelGemini',
     },
+    xai: {
+      id: 'xai',
+      label: 'xAI Grok',
+      short: 'Grok',
+      apiBase: 'https://api.x.ai',
+      defaultModel: 'grok-4.7',
+      keyPlaceholder: 'xai-…',
+      keyUrl: 'https://console.x.ai',
+      keyHost: 'console.x.ai',
+      keyStorage: 'repolensXaiKey',
+      modelStorage: 'repolensModelXai',
+      /** Optional host permission, requested in Settings; without it the browser blocks the API. */
+      optionalOrigin: 'https://api.x.ai/*',
+    },
   },
   DEFAULT_PROVIDER: 'anthropic',
 

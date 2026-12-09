@@ -30,7 +30,7 @@
     </header>
     <main class="prose">
 
-    <p class="summary">RepoLens is a browser extension for Chrome, Edge, and Firefox that answers questions about the GitHub page you are viewing. In short: <strong>RepoLens has no servers of its own and does not collect, sell, or share your data.</strong> Everything runs in your browser and talks directly to GitHub and to the AI provider you choose (Anthropic, OpenAI, or Google) using credentials you provide.</p>
+    <p class="summary">RepoLens is a browser extension for Chrome, Edge, and Firefox that answers questions about the GitHub page you are viewing. In short: <strong>RepoLens has no servers of its own and does not collect, sell, or share your data.</strong> Everything runs in your browser and talks directly to GitHub and to the AI provider you choose (Anthropic, OpenAI, Google, or xAI) using credentials you provide.</p>
 
     <h2>What RepoLens accesses</h2>
     <div class="table-wrap">
@@ -61,6 +61,7 @@
           <li>Anthropic (<code>api.anthropic.com</code>): <a href="https://www.anthropic.com/legal/privacy">anthropic.com/legal/privacy</a></li>
           <li>OpenAI (<code>api.openai.com</code>): <a href="https://openai.com/policies/privacy-policy">openai.com/policies/privacy-policy</a></li>
           <li>Google Gemini API (<code>generativelanguage.googleapis.com</code>): <a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a> and <a href="https://policies.google.com/privacy">Google privacy policy</a>. Google may use data sent with free-tier Gemini API keys to improve its products; see Google's terms.</li>
+          <li>xAI (<code>api.x.ai</code>), only if you add a Grok key and allow RepoLens to reach it: <a href="https://x.ai/legal/privacy-policy">x.ai/legal/privacy-policy</a></li>
         </ul>
       </li>
       <li><strong>Your GitHub Enterprise Server</strong> (only if you add one in Settings): RepoLens asks your browser for access to that one site, shows the RepoLens lens there, reads its pages when you ask a question, and calls its API (<code>https://&lt;your host&gt;/api/v3</code>) with the token you provide. That data goes to your selected AI provider with your question, like github.com content. Removing the host in Settings gives the access back.</li>

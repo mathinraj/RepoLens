@@ -2,7 +2,7 @@
 
 _Last updated: December 3, 2026_
 
-RepoLens is a browser extension for Chrome, Edge, and Firefox that answers questions about the GitHub page you are viewing. This policy explains what data it handles. In short: **RepoLens has no servers of its own and does not collect, sell, or share your data.** Everything runs in your browser and talks directly to GitHub and to the AI provider you choose (Anthropic, OpenAI, or Google) using credentials you provide.
+RepoLens is a browser extension for Chrome, Edge, and Firefox that answers questions about the GitHub page you are viewing. This policy explains what data it handles. In short: **RepoLens has no servers of its own and does not collect, sell, or share your data.** Everything runs in your browser and talks directly to GitHub and to the AI provider you choose (Anthropic, OpenAI, Google, or xAI) using credentials you provide.
 
 ## What RepoLens accesses
 
@@ -30,6 +30,7 @@ RepoLens sends data only to these services, and only to do what you asked:
   - Anthropic (`api.anthropic.com`): <https://www.anthropic.com/legal/privacy>
   - OpenAI (`api.openai.com`): <https://openai.com/policies/privacy-policy>
   - Google Gemini API (`generativelanguage.googleapis.com`): <https://ai.google.dev/gemini-api/terms> and <https://policies.google.com/privacy>. Note that Google may use data sent with free-tier Gemini API keys to improve its products; see Google's terms.
+  - xAI (`api.x.ai`), only if you add a Grok key and allow RepoLens to reach it: <https://x.ai/legal/privacy-policy>
 - **Your GitHub Enterprise Server** (only if you add one in Settings): RepoLens asks your browser for access to that one site, shows the RepoLens lens there, reads its pages when you ask a question, and calls its API (`https://<your host>/api/v3`) with the token you provide. Nothing else changes: that data goes to your selected AI provider with your question, like github.com content. Removing the host in Settings gives the access back.
 - **GitHub** (`api.github.com`): receives read-only API requests for the repository you are viewing, authenticated with your GitHub token if you provided one. See <https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement>.
 

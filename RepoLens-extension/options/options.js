@@ -52,7 +52,11 @@
       state.textContent = hasKey ? 'Key added' : 'No key';
       btn.append(name, state);
 
-      btn.addEventListener('click', () => switchProvider(p.id));
+      btn.addEventListener('click', () => {
+        // permissions.request() needs this click's user gesture, so it runs before any await.
+        if (p.optionalOrigin) requestOrigin(p);
+        switchProvider(p.id);
+      });
       pickerEl.appendChild(btn);
     }
     renderMultiCallout();
@@ -165,10 +169,40 @@
     li.querySelector('.check-value').textContent = value;
   }
 
+  // ─── Providers behind an optional host permission (xAI Grok) ────────────────
+  const grantBtn = document.getElementById('ai-grant');
+
+  const hasOrigin = (p) => (p.optionalOrigin
+    ? chrome.permissions.contains({ origins: [p.optionalOrigin] }).catch(() => false)
+    : Promise.resolve(true));
+
+  function requestOrigin(p) {
+    return chrome.permissions.request({ origins: [p.optionalOrigin] })
+      .catch(() => false)
+      .then((granted) => {
+        if (providerId === p.id) checkAi();
+        return granted;
+      });
+  }
+
+  grantBtn.addEventListener('click', () => requestOrigin(provider()));
+
   async function checkAi() {
     const seq = ++checkSeq;
     const id = providerId;
     const apiKey = keyInput.value.trim();
+    const p = provider();
+    const granted = await hasOrigin(p);
+    if (seq !== checkSeq) return;
+    grantBtn.classList.toggle('is-hidden', granted);
+    if (!granted) {
+      const host = new URL(p.apiBase).host;
+      grantBtn.textContent = `Allow access to ${host}`;
+      setCheck('ai', 'bad', `RepoLens needs your permission to reach ${host} for ${p.short}.`);
+      modelHint.textContent = 'Allow access, then the models your key can use load here.';
+      renderModels([]);
+      return;
+    }
     if (!apiKey) {
       setCheck('ai', 'bad', 'Required — paste a key to start asking');
       modelHint.textContent = 'Add an API key to load the models available to you.';
@@ -677,7 +711,7 @@
   // ─── Guided tour ────────────────────────────────────────────────────────────
   const auth = KeyLock.authName();
   const TOUR_STEPS = [
-    { target: '[data-tour="provider"]', title: 'Pick your AI', text: 'Choose Claude, ChatGPT or Gemini. Keys for each are kept, and the selected card is the default for new questions.' },
+    { target: '[data-tour="provider"]', title: 'Pick your AI', text: 'Choose Claude, ChatGPT, Gemini or Grok. Keys for each are kept, and the selected card is the default for new questions.' },
     { target: '[data-tour="key"]', title: 'Paste your API key', text: 'It is checked right away: a green dot means it works. The key stays in this browser and goes only to that provider.' },
     { target: '[data-tour="model"]', title: 'Choose a model', text: 'The default is a good start. Once your key works, this lists the models it can use.' },
     { target: '[data-tour="github"]', title: 'GitHub token (optional)', text: 'Public repos work without one. Add a read-only token for private repos and higher GitHub limits. Open "How to create a token" for the steps.' },
