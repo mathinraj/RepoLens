@@ -13,6 +13,7 @@
     publicKey: 'R2Yro3gG1FbXS9fJm',
     endpoint: 'https://api.emailjs.com/api/v1.0/email/send',
   };
+  const FEEDBACK_URL = 'https://mailrio.vercel.app/api/feedback';
   const PRODUCT = 'RepoLens';
 
   const PROVIDERS = { anthropic: 'Anthropic Claude', openai: 'OpenAI', gemini: 'Google Gemini', xai: 'xAI Grok', ollama: 'Local (Ollama)' };
@@ -104,6 +105,18 @@
     submitBtn.disabled = true;
     setStatus('Sending…', '');
     try {
+      // Mailr runs alongside EmailJS during the transition; its failures only log.
+      fetch(FEEDBACK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          app: 'repolensio-web',
+          type: page === 'uninstall' ? 'feedback' : form.querySelector('input[name="type"]:checked')?.value || 'feedback',
+          message: buildMessage(),
+          email: form.email.value.trim(),
+          website: '',
+        }),
+      }).catch((e) => console.warn('Mailr relay failed', e));
       const res = await fetch(EMAILJS.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
