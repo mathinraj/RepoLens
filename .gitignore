@@ -13,6 +13,7 @@ plan.md
 
 *.pptx
 *.py
+!dev-tools/*.py
 
 repolens.md
 scrollcraft

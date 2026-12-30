@@ -144,6 +144,8 @@ It works like the Chrome version, with these differences:
 
 There is one codebase for all browsers: `RepoLens-extension/`. Firefox uses `manifest.firefox.json`, and `scripts/build-zip.sh` sets each build's `STORE` constant (`chrome`, `edge`, or `firefox`) that the code branches on. Keep the `version` in both manifests the same; the build stops if they differ.
 
+To bump the version, run `python3 dev-tools/bump-version.py` (or pass it, e.g. `python3 dev-tools/bump-version.py 1.4.1`). It updates both manifests together after a confirmation prompt, and changes nothing if any file doesn't match. It leaves `docs/changelog.html`, the "New in" banner in `docs/index.html`, and the GitHub release notes alone; edit those by hand.
+
 <br>
 
 ---
